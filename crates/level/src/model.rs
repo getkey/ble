@@ -8,6 +8,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::geom::Point;
 
+/// The longest a star timing can be (ms): the largest whole number JavaScript holds exactly (2⁵³ − 1)
+pub const MAX_TIMING: u64 = (1 << 53) - 1;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Level {

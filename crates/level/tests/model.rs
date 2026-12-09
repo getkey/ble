@@ -2,7 +2,7 @@
 
 use std::{fs, path::PathBuf};
 
-use level::{Ammo, Entity, Level, Shape, Slot};
+use level::{Ammo, Entity, Level, MAX_TIMING, Shape, Slot};
 
 fn read(path: &PathBuf) -> Level {
 	serde_json::from_str(&fs::read_to_string(path).unwrap())
@@ -48,4 +48,29 @@ fn reads_every_level_of_levels_dir() {
 		}
 	}
 	assert!(count > 0);
+}
+
+#[test]
+fn timings_stop_at_the_longest_time() {
+	let level = |timings: &str| {
+		format!(r#"{{"formatVersion": 0, "name": "t", "timings": {timings}, "entities": []}}"#)
+	};
+	let issues = |timings: &str| -> Vec<String> {
+		let json: serde_json::Value = serde_json::from_str(&level(timings)).unwrap();
+		level::validate_level(&json)
+			.err()
+			.unwrap_or_default()
+			.into_iter()
+			.map(|issue| issue.path)
+			.collect()
+	};
+	assert_eq!(
+		issues(&format!("[{MAX_TIMING}, {MAX_TIMING}]")),
+		Vec::<String>::new()
+	);
+	assert_eq!(issues(&format!("[{}, 0]", MAX_TIMING + 1)), ["/timings/0"]);
+	assert_eq!(issues("[1e222, 1e222]"), ["/timings/0", "/timings/1"]);
+	// the longest is read as is
+	let read: Level = serde_json::from_str(&level(&format!("[{MAX_TIMING}, 0]"))).unwrap();
+	assert_eq!(read.timings, [MAX_TIMING, 0]);
 }

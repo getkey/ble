@@ -4,6 +4,7 @@ import { SnapshotOutBaseLevel, SnapshotInBaseLevel } from 'src/models/Level';
 import { SnapshotOutEntity } from 'src/models/Entity';
 import { SerializedLevel, SerializedEntity } from 'src/types/snapshot';
 import { BlockType } from 'src/types/entity';
+import { clampTiming } from 'src/utils/level';
 
 export function entityPostProcessor({ id, ...stuff }: SnapshotOutEntity): SerializedEntity {
 	// removing the ids can't be done in the Entity or the Vertex because it breacks the undo
@@ -35,7 +36,7 @@ export function levelPreProcessor(snapshot: SerializedLevel): SnapshotInBaseLeve
 
 	return {
 		...snapshot,
-		timings: snapshot.timings ?? [0, 0],
+		timings: snapshot.timings ? [clampTiming(snapshot.timings[0]), clampTiming(snapshot.timings[1])] : [0, 0],
 		entities,
 	};
 }

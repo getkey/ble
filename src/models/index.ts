@@ -1,5 +1,5 @@
 import { onSnapshot } from 'mobx-state-tree';
-import { validateLevel } from 'src/utils/level';
+import { validateLevel, withClampedTimings } from 'src/utils/level';
 import { saveAs } from 'file-saver';
 
 import RootStore from 'src/models/RootStore';
@@ -9,7 +9,7 @@ import { levelStorageKey, gridCellSizeStorageKey } from 'src/config';
 
 let initialLevel = sampleLevel;
 try {
-	const storageLevel = getStorage(levelStorageKey);
+	const storageLevel = withClampedTimings(getStorage(levelStorageKey));
 
 	if (storageLevel !== null) {
 		try {

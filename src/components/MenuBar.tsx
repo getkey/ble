@@ -10,6 +10,7 @@ import NumberInput from 'src/components/NumberInput';
 import LoadSave from 'src/components/LoadSave';
 import HomeButton from 'src/components/HomeButton';
 import { buttonCss } from 'src/utils/buttons';
+import { MAX_TIMING } from 'src/utils/level';
 
 const StarInput = styled(NumberInput)`
 	width: 7ex;
@@ -114,6 +115,7 @@ const MenuBar: FunctionComponent = () => {
 						<Text>★★</Text>
 						<StarInput
 							min={0}
+							max={MAX_TIMING / 1000}
 							step={0.001}
 							value={level.timings[0] / 1000}
 							onChange={on2StarsChange}
@@ -129,6 +131,7 @@ const MenuBar: FunctionComponent = () => {
 						<Text>★★★</Text>
 						<StarInput
 							min={0}
+							max={MAX_TIMING / 1000}
 							step={0.001}
 							value={level.timings[1] / 1000}
 							onChange={on3StarsChange}

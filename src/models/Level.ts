@@ -3,19 +3,22 @@ import { types, SnapshotIn, SnapshotOut, destroy, Instance, getRoot } from 'mobx
 import Entity, { IEntity } from 'src/models/Entity';
 import { levelPreProcessor, levelPostProcessor } from 'src/utils/snapshot';
 import { IRootStore } from 'src/models/RootStore';
+import { clampTiming, MAX_TIMING } from 'src/utils/level';
 
 const BaseLevel = types.model({
 	name: 'My level',
 	timings: types.refinement(
 		types.array(types.integer),
-		(value) => value !== undefined && value.length === 2,
+		(value) => value !== undefined && value.length === 2
+			&& value.every((timing) => timing >= 0 && timing <= MAX_TIMING),
 	),
 	entities: types.array(Entity),
 }).actions((self) => ({
 	addEntities(entities: Array<IEntity>): void {
 		self.entities.push(...entities);
 	},
-	set2StarsTime(ms: number): void {
+	set2StarsTime(ms_: number): void {
+		const ms = clampTiming(ms_);
 		self.timings[0] = ms;
 
 		// 2 stars must always be bigger or equal to 3 stars
@@ -23,7 +26,8 @@ const BaseLevel = types.model({
 			self.timings[1] = ms;
 		}
 	},
-	set3StarsTime(ms: number): void {
+	set3StarsTime(ms_: number): void {
+		const ms = clampTiming(ms_);
 		self.timings[1] = ms;
 
 		// 3 stars must always be smaller or equal to 2 stars

@@ -9,6 +9,6 @@ pub mod validate;
 
 pub use geom::Point;
 pub use model::{
-	Align, Ammo, Block, Door, Entity, Level, Paint, Player, Shape, Slot, Text, Weapon,
+	Align, Ammo, Block, Door, Entity, Level, MAX_TIMING, Paint, Player, Shape, Slot, Text, Weapon,
 };
 pub use validate::{Issue, validate_level, validate_prefab};

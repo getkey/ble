@@ -18,6 +18,25 @@ export class InvalidLevelError extends Error {
 	}
 }
 
+/** The longest a star timing can be (ms), as the level crate's MAX_TIMING: 2⁵³ − 1 */
+export const MAX_TIMING = Number.MAX_SAFE_INTEGER;
+
+/** A timing brought to a whole number of ms in [0, MAX_TIMING] (levels made before the limit had longer ones) */
+export function clampTiming(ms: number): number {
+	return Math.min(Math.max(Math.round(ms), 0), MAX_TIMING);
+}
+
+/** A level as read (from storage, a file, the bucket) with its timings clamped; anything else as it is */
+export function withClampedTimings<T>(level: T): T {
+	if (typeof level !== 'object' || level === null) return level;
+	const { timings } = level as { timings?: unknown };
+	if (!Array.isArray(timings)) return level;
+	return {
+		...level,
+		timings: timings.map((timing) => (typeof timing === 'number' ? clampTiming(timing) : timing)),
+	};
+}
+
 function check(verdictJson: string): number {
 	const verdict = JSON.parse(verdictJson) as { formatVersion: number } | { issues: Array<Issue> };
 	if ('issues' in verdict) throw new InvalidLevelError(verdict.issues);

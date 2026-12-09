@@ -11,6 +11,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::geom::{self, Point};
+use crate::model::MAX_TIMING;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Issue {
@@ -229,6 +230,9 @@ impl Validator {
 			if let Some(timing) = self.integer(&path, timing) {
 				if timing < 0.0 {
 					self.issue(&path, "must be >= 0");
+				}
+				if timing > MAX_TIMING as f64 {
+					self.issue(&path, format!("must be <= {MAX_TIMING} (ms)"));
 				}
 				if previous.is_some_and(|previous| previous < timing) {
 					self.issue(

@@ -147,14 +147,6 @@ pub enum Slot {
 	Empty,
 }
 
-/// Reads a level from its JSON like the game does (`JSON.parse`): a key given twice keeps its last value (a level
-/// players made has a block with two `radius`), where serde would refuse it.
-/// # Errors
-/// When the JSON isn't a level.
-pub fn parse(json: &str) -> Result<Level, serde_json::Error> {
-	serde_json::from_value(serde_json::from_str::<serde_json::Value>(json)?)
-}
-
 fn one() -> f64 {
 	1.0
 }

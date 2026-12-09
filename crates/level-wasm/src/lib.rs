@@ -52,7 +52,11 @@ pub fn validate_prefab(prefab_json: &str) -> String {
 }
 
 fn points(coordinates: &[f64]) -> Vec<Point> {
-	coordinates.as_chunks::<2>().0.iter().map(|&[x, y]| Point { x, y })
+	coordinates
+		.as_chunks::<2>()
+		.0
+		.iter()
+		.map(|&[x, y]| Point { x, y })
 		.collect()
 }
 

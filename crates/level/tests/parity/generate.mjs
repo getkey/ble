@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Records what the JS the level crate replaces answers (bombhopperio-level-tools 0.13.4 and poly-decomp 0.3.0, from
-// the editor's node_modules) for random polygons and random variations of levels. tests/parity.rs checks that the
+// this folder's node_modules: `npm ci` first) for random polygons and random variations of levels. tests/parity.rs checks that the
 // crate answers the same.
 //
 //   node crates/level/tests/parity/generate.mjs [polygonCount] [levelCount] [outDir] [extraLevel.json...]
@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const require = createRequire(path.join(here, '../../../../package.json'));
+const require = createRequire(path.join(here, 'package.json'));
 const tools = require('bombhopperio-level-tools');
 const decomp = require('poly-decomp');
 
@@ -72,6 +72,13 @@ const polygons = Array.from({ length: Number(polygonCount) }, () => {
 		decomposable: tools.canBeDecomposed(vertices),
 		ccw,
 		pieces: decomp.quickDecomp(ccw.map((p) => [...p])),
+		// what matter-js does to a concave polygon before decomposing it
+		cleaned: (() => {
+			const polygon = ccw.map((p) => [...p]);
+			decomp.removeCollinearPoints(polygon, 0.01);
+			decomp.removeDuplicatePoints(polygon, 0.01);
+			return polygon;
+		})(),
 	};
 });
 

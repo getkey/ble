@@ -310,3 +310,60 @@ fn quick_decomp_into(polygon: &[Point], result: &mut Vec<Vec<Point>>, level: u32
 
 	result.push(polygon.to_vec());
 }
+
+/// poly-decomp's `collinear`: with a threshold angle (radians), whether the turn at `b` is smaller than it;
+/// without, whether the three points are exactly aligned.
+fn collinear(a: Point, b: Point, c: Point, threshold_angle: f64) -> bool {
+	if threshold_angle == 0.0 {
+		return triangle_area(a, b, c) == 0.0;
+	}
+	let ab = Point {
+		x: b.x - a.x,
+		y: b.y - a.y,
+	};
+	let bc = Point {
+		x: c.x - b.x,
+		y: c.y - b.y,
+	};
+	let dot = ab.x * bc.x + ab.y * bc.y;
+	let mag_a = (ab.x * ab.x + ab.y * ab.y).sqrt();
+	let mag_b = (bc.x * bc.x + bc.y * bc.y).sqrt();
+	let angle = (dot / (mag_a * mag_b)).acos();
+	angle < threshold_angle
+}
+
+/// Removes the vertices where the polygon turns by less than `threshold_angle` (radians), keeping at least 3.
+/// Returns how many were removed. matter-js does it with 0.01 before decomposing a concave polygon.
+pub fn remove_collinear_points(polygon: &mut Vec<Point>, threshold_angle: f64) -> usize {
+	let mut removed = 0;
+	let mut i = polygon.len() as isize - 1;
+	while polygon.len() > 3 && i >= 0 {
+		if collinear(
+			at(polygon, i - 1),
+			at(polygon, i),
+			at(polygon, i + 1),
+			threshold_angle,
+		) {
+			// remove the middle point
+			let len = polygon.len() as isize;
+			polygon.remove((i % len) as usize);
+			removed += 1;
+		}
+		i -= 1;
+	}
+	removed
+}
+
+/// Removes the vertices equal (within `precision`) to an earlier one. A quirk is kept from poly-decomp: after a
+/// removal, the comparisons go on, and can remove the vertex that took its place. matter-js does it with 0.01.
+pub fn remove_duplicate_points(polygon: &mut Vec<Point>, precision: f64) {
+	let eq = |a: Point, b: Point| (a.x - b.x).abs() <= precision && (a.y - b.y).abs() <= precision;
+	for i in (1..polygon.len()).rev() {
+		let pi = polygon[i];
+		for j in (0..i).rev() {
+			if eq(pi, polygon[j]) && i < polygon.len() {
+				polygon.remove(i);
+			}
+		}
+	}
+}

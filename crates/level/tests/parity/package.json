@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "description": "The JS the level crate replaces, to record what it answers (generate.mjs)",
+  "type": "module",
+  "dependencies": {
+    "bombhopperio-level-tools": "0.13.4",
+    "poly-decomp": "0.3.0"
+  }
+}

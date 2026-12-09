@@ -34,6 +34,7 @@ struct PolygonCase {
 	decomposable: bool,
 	ccw: Vec<[f64; 2]>,
 	pieces: Vec<Vec<[f64; 2]>>,
+	cleaned: Vec<[f64; 2]>,
 }
 
 #[test]
@@ -66,6 +67,12 @@ fn polygons_like_level_tools_and_poly_decomp() {
 			|| !pieces.iter().zip(&expected_pieces).all(|(a, b)| same(a, b))
 		{
 			wrong.push("pieces");
+		}
+		let mut cleaned = ccw.clone();
+		decomp::remove_collinear_points(&mut cleaned, 0.01);
+		decomp::remove_duplicate_points(&mut cleaned, 0.01);
+		if !same(&cleaned, &points(&case.cleaned)) {
+			wrong.push("cleaned");
 		}
 		if !wrong.is_empty() {
 			failures.push(format!("polygon {i} {:?}: {wrong:?}", case.vertices));
@@ -113,7 +120,10 @@ fn apply(document: &mut Value, change: &Change) {
 	let parent = if parent.is_empty() {
 		document
 	} else {
-		document.pointer_mut(parent).unwrap()
+		let shown = document.to_string();
+		document
+			.pointer_mut(parent)
+			.unwrap_or_else(|| panic!("no {parent} in {shown:.300}"))
 	};
 	match (parent, (!change.delete).then_some(&change.value)) {
 		(Value::Object(object), None) => {

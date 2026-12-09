@@ -1,5 +1,5 @@
 import { onSnapshot } from 'mobx-state-tree';
-import { validateLevel } from 'bombhopperio-level-tools';
+import { validateLevel } from 'src/utils/level';
 import { saveAs } from 'file-saver';
 
 import RootStore from 'src/models/RootStore';

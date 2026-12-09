@@ -1,0 +1,21 @@
+[package]
+name = "level-wasm"
+description = "The level crate for the editor (wasm): validation and polygon checks"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+level = { path = "../level" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+# pinned: build.sh's wasm-bindgen CLI must be the same version
+wasm-bindgen = "=0.2.130"
+
+[lints]
+workspace = true

@@ -1,0 +1,133 @@
+{
+	"name": "My level",
+	"timings": [
+		0,
+		0
+	],
+	"entities": [
+		{
+			"type": "text",
+			"params": {
+				"x": 200,
+				"y": 520,
+				"copy": {
+					"en": "This is the default level!\nEdit to your liking"
+				},
+				"anchor": {
+					"x": 0.5,
+					"y": 0.5
+				},
+				"angle": 0
+			}
+		},
+		{
+			"type": "normal",
+			"params": {
+				"vertices": [
+					{
+						"x": 400,
+						"y": 820
+					},
+					{
+						"x": 400,
+						"y": 880
+					},
+					{
+						"x": 520,
+						"y": 880
+					},
+					{
+						"x": 520,
+						"y": 820
+					}
+				],
+				"isStatic": true
+			}
+		},
+		{
+			"type": "ice",
+			"params": {
+				"vertices": [
+					{
+						"x": -260,
+						"y": 580
+					},
+					{
+						"x": -260,
+						"y": 820
+					},
+					{
+						"x": 400,
+						"y": 820
+					},
+					{
+						"x": 400,
+						"y": 760
+					},
+					{
+						"x": 160,
+						"y": 760
+					},
+					{
+						"x": -20,
+						"y": 640
+					},
+					{
+						"x": -140,
+						"y": 640
+					}
+				],
+				"isStatic": true
+			}
+		},
+		{
+			"type": "endpoint",
+			"params": {
+				"x": 550,
+				"y": 630,
+				"isStatic": true,
+				"rightFacing": true,
+				"angle": 0
+			}
+		},
+		{
+			"type": "player",
+			"params": {
+				"x": -60,
+				"y": 620,
+				"angle": 0,
+				"isStatic": false,
+				"magazine": [
+					"grenade",
+					"empty",
+					"bullet"
+				]
+			}
+		},
+		{
+			"type": "normal",
+			"params": {
+				"vertices": [
+					{
+						"x": -236,
+						"y": 292
+					},
+					{
+						"x": -176,
+						"y": 292
+					},
+					{
+						"x": -176,
+						"y": 352
+					},
+					{
+						"x": -236,
+						"y": 352
+					}
+				],
+				"isStatic": false
+			}
+		}
+	],
+	"formatVersion": 0
+}

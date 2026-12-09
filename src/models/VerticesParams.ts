@@ -1,6 +1,6 @@
 import { types, destroy, getParent, getRoot, isAlive, Instance } from 'mobx-state-tree';
 import { Point as PixiPoint } from 'pixi.js';
-import { polygonIsSimple, polygonArea, canBeDecomposed } from 'bombhopperio-level-tools';
+import { polygonIsSimple, polygonArea, canBeDecomposed } from 'src/utils/level';
 import { Polygon, Vector, Box } from 'sat';
 import { makeCCW, quickDecomp } from 'poly-decomp';
 

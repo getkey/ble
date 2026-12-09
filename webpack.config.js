@@ -89,6 +89,10 @@ module.exports = {
 			},
 		],
 	},
+	experiments: {
+		// the level crate (src/generated/level, see crates/level-wasm/build.sh)
+		asyncWebAssembly: true,
+	},
 	resolve: {
 		alias: {
 			src: path.resolve(__dirname, 'src/'),

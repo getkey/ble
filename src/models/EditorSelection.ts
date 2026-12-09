@@ -1,6 +1,6 @@
 import { types, getRoot, getSnapshot } from 'mobx-state-tree';
 import { Polygon, Box, Vector } from 'sat';
-import { centerEntities }  from 'bombhopperio-level-tools';
+import { centerEntities } from 'src/utils/levelBounds';
 import { toast } from 'react-toastify';
 
 import Entity, { IEntity, SnapshotOutEntity } from 'src/models/Entity';

@@ -3,7 +3,7 @@ import { ajax } from 'rxjs/ajax';
 import { ignoreElements, pluck, tap } from 'rxjs/operators';
 import { Epic } from 'epix';
 import { applySnapshot } from 'mobx-state-tree';
-import { getBounds } from 'bombhopperio-level-tools';
+import { getBounds } from 'src/utils/levelBounds';
 
 export const loadLevelFromQueryParam: Epic = (action$, { store }) => {
 	const urlParams = new URLSearchParams(window.location.search);

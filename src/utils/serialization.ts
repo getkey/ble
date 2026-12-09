@@ -2,7 +2,7 @@ import { encode, decode } from '@msgpack/msgpack';
 // workaround https://github.com/LZMA-JS/LZMA-JS/issues/35#issuecomment-589223628
 import { LZMA_WORKER } from 'lzma/src/lzma_worker.js';
 import { toByteArray, fromByteArray } from 'base64-js';
-import { validatePrefab } from 'bombhopperio-level-tools';
+import { validatePrefab } from 'src/utils/level';
 
 import { SerializedEntity } from 'src/types/snapshot';
 

@@ -12,11 +12,26 @@ If you want to help adding new features but you don't know where to start, take 
 
 ## Installation
 
-```sh 
+The level format and its validation are in Rust ([crates/level](crates/level)), compiled to WebAssembly for the
+editor. You need [Rust](https://rustup.rs) with the `wasm32-unknown-unknown` target, wasm-bindgen 0.2.130 and
+wasm-opt ([binaryen](https://github.com/WebAssembly/binaryen)):
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130
+# with Nix instead: nix shell nixpkgs#cargo nixpkgs#rustc nixpkgs#lld nixpkgs#wasm-bindgen-cli nixpkgs#binaryen
+```
+
+Then:
+
+```sh
 yarn install
+yarn build:wasm # again whenever crates/ change
 yarn dev
 ```
 
 And point your browser to [localhost:8080](http://localhost:8080)!
+
+`cargo test` runs the level crate's tests.
 
 ![screenshot of Blé](https://github.com/getkey/ble/raw/master/.github/screenshot.png)

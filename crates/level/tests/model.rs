@@ -2,10 +2,10 @@
 
 use std::{fs, path::PathBuf};
 
-use level::{Ammo, Entity, Level, Shape, Slot};
+use level::{Ammo, Entity, Level, Shape, Slot, parse};
 
 fn read(path: &PathBuf) -> Level {
-	serde_json::from_str(&fs::read_to_string(path).unwrap())
+	parse(&fs::read_to_string(path).unwrap())
 		.unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
@@ -36,16 +36,41 @@ fn reads_every_level_of_levels_dir() {
 		return;
 	};
 	let mut count = 0;
+	// all of them, to see every way levels fail
+	let mut failures = Vec::new();
 	for file in fs::read_dir(dir).unwrap() {
 		let path = file.unwrap().path();
 		if path.extension().is_some_and(|e| e == "json") {
-			let level = read(&path);
+			count += 1;
+			let level = match parse(&fs::read_to_string(&path).unwrap()) {
+				Ok(level) => level,
+				Err(e) => {
+					failures.push(format!("{}: {e}", path.display()));
+					continue;
+				}
+			};
 			// round trip: what's written reads back the same
 			let again: Level =
 				serde_json::from_str(&serde_json::to_string(&level).unwrap()).unwrap();
 			assert_eq!(level, again, "{}", path.display());
-			count += 1;
 		}
 	}
 	assert!(count > 0);
+	assert!(failures.is_empty(), "{} of {count} levels don't read:\n{}", failures.len(), failures.join("\n"));
+}
+
+#[test]
+fn reads_timings_past_u64() {
+	let level: Level = serde_json::from_str(r#"{"name":"a","timings":[1.0000000000000002e+222,0],"entities":[]}"#).unwrap();
+	assert_eq!(level.timings, [1.000_000_000_000_000_2e222, 0.0]);
+}
+
+#[test]
+fn a_key_given_twice_keeps_its_last_value() {
+	let level = parse(
+		r#"{"name":"a","timings":[0,0],"entities":[{"type":"ice","params":{"x":1,"y":2,"radius":5,"radius":10,"isStatic":true}}]}"#,
+	)
+	.unwrap();
+	let Entity::Ice(block) = &level.entities[0] else { panic!() };
+	assert_eq!(block.shape, Shape::Circle { x: 1.0, y: 2.0, radius: 10.0 });
 }

@@ -12,8 +12,9 @@ use crate::geom::Point;
 #[serde(rename_all = "camelCase")]
 pub struct Level {
 	pub name: String,
-	/// The longest times (milliseconds) that earn 2 stars, then 3
-	pub timings: [u64; 2],
+	/// The longest times (milliseconds) that earn 2 stars, then 3. Floats: validation wants whole numbers, but JSON's
+	/// can be past `u64` (levels players made have `1e222`)
+	pub timings: [f64; 2],
 	#[serde(default)]
 	pub format_version: u64,
 	pub entities: Vec<Entity>,
@@ -144,6 +145,14 @@ pub enum Slot {
 	Grenade,
 	/// Clicking does nothing, but uses the slot
 	Empty,
+}
+
+/// Reads a level from its JSON like the game does (`JSON.parse`): a key given twice keeps its last value (a level
+/// players made has a block with two `radius`), where serde would refuse it.
+/// # Errors
+/// When the JSON isn't a level.
+pub fn parse(json: &str) -> Result<Level, serde_json::Error> {
+	serde_json::from_value(serde_json::from_str::<serde_json::Value>(json)?)
 }
 
 fn one() -> f64 {

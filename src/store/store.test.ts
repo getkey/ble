@@ -133,6 +133,25 @@ describe('RTK editor store + history-adapter undo/redo', () => {
 		expect(selectCanUndo(store.getState())).toBe(false);
 	});
 
+	test('selecting and deselecting a valid entity records zero undo entries and keeps redo intact', () => {
+		const store = createEditorStore();
+		const firstEntity = selectLevel(store.getState()).entities[0]!;
+		expect(selectCanUndo(store.getState())).toBe(false);
+
+		// Select then deselect a valid entity -> triggers selectAndCleanEntities([])
+		store.dispatch(selectAndCleanEntities([firstEntity.id]));
+		store.dispatch(selectAndCleanEntities([]));
+		expect(selectCanUndo(store.getState())).toBe(false);
+
+		// Also verify deselecting does not wipe an existing redo stack
+		store.dispatch(setLevelName('Renamed'));
+		store.dispatch(undo());
+		expect(selectCanRedo(store.getState())).toBe(true);
+		store.dispatch(selectAndCleanEntities([firstEntity.id]));
+		store.dispatch(selectAndCleanEntities([]));
+		expect(selectCanRedo(store.getState())).toBe(true);
+	});
+
 	test('starting a new group auto-closes an unclosed previous group', () => {
 		const store = createEditorStore();
 		const original = selectLevel(store.getState()).name;

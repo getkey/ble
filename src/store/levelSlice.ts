@@ -1,4 +1,12 @@
-import { createSlice, type Action, type Draft, type PayloadAction } from '@reduxjs/toolkit';
+import {
+	createNextState,
+	createSlice,
+	current,
+	isDraft,
+	type Action,
+	type Draft,
+	type PayloadAction,
+} from '@reduxjs/toolkit';
 import { createHistoryAdapter, type HistoryState } from 'history-adapter/redux';
 
 import { AmmoType } from '../types/entity';
@@ -35,30 +43,32 @@ export function createInitialLevelSliceState(level: LevelState = emptyLevel): Le
 	};
 }
 
+const applyNextLevel = levelHistory.undoableReducer<PayloadAction<LevelState>, LevelSliceState>(
+	(_draft, action) => action.payload,
+	{ selectHistoryState: (state) => state },
+);
+
 /**
  * Wraps an Immer level recipe with history-adapter tracking and SoftUndoManager-style grouping:
- * - Outside a group, every dispatch records one undo step.
- * - Inside a group (startUndoGroup..stopUndoGroup), the first mutation records the pre-group
+ * - No-op actions (where Immer produces the exact same `LevelState` reference) record zero undo
+ *   entries and leave redo history intact (e.g. cleaning already-valid entities on deselect).
+ * - Outside a group, every real mutation records one undo step.
+ * - Inside a group (startUndoGroup..stopUndoGroup), the first real mutation records the pre-group
  *   snapshot and pauses history until stopUndoGroup, so multi-frame drags and typing collapse into
  *   one undo step and no-op focus/blur cycles record zero entries.
  */
 function groupedUndoable<A extends Action>(
 	recipe: (draft: Draft<LevelState>, action: A) => void,
 ) {
-	const wrapped = levelHistory.undoableReducer<A, LevelSliceState>(
-		(draft, action) => {
-			recipe(draft, action);
-		},
-		{ selectHistoryState: (state) => state },
-	);
 	return (state: Draft<LevelSliceState>, action: A) => {
-		const prevPastLen = state.past.length;
-		const prevLastPast = prevPastLen > 0 ? state.past[prevPastLen - 1] : undefined;
-		wrapped(state, action);
-		const recorded =
-			state.past.length !== prevPastLen ||
-			(state.past.length > 0 && state.past[state.past.length - 1] !== prevLastPast);
-		if (state.inGroup && !state.paused && recorded) {
+		const before: LevelState = isDraft(state.present) ? current(state.present) : state.present;
+		const next = createNextState(before, (draft) => {
+			recipe(draft, action);
+		});
+		if (next === before) return;
+
+		applyNextLevel(state, { type: action.type, payload: next });
+		if (state.inGroup && !state.paused) {
 			levelHistory.pause(state);
 		}
 	};
@@ -129,6 +139,9 @@ export const levelSlice = createSlice({
 			level.entities = action.payload.entities;
 		}),
 		clearLevel: groupedUndoableVoid((level) => {
+			if (level.entities.length === 0 && level.name === 'My level' && level.timings[0] === 0 && level.timings[1] === 0) {
+				return;
+			}
 			level.entities = [];
 			level.name = 'My level';
 			level.timings = [0, 0];
@@ -157,6 +170,7 @@ export const levelSlice = createSlice({
 		}),
 		removeEntities: groupedUndoable((level, action: PayloadAction<string[]>) => {
 			const ids = new Set(action.payload);
+			if (!level.entities.some((entity) => ids.has(entity.id))) return;
 			level.entities = level.entities.filter((entity) => !ids.has(entity.id));
 		}),
 		moveEntities: groupedUndoable((level, action: PayloadAction<{ ids: string[]; dx: number; dy: number }>) => {

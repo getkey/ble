@@ -25,29 +25,29 @@ const Grid: FunctionComponent<Props> = ({ onBackgroundPointerDown }) => {
 
 		const graphics = new Graphics();
 		// the grid lines should grow when small scale so they don't disappear
-		const lineWidth = Math.ceil(1 / scale);
+		const lineWidth = Math.min(Math.max(1, Math.ceil(1 / scale)), gridCellSize);
+		// draw crisp left + top edges strictly inside [0, gridCellSize) x [0, gridCellSize)
 		graphics
-			.moveTo(0, gridCellSize)
-			.lineTo(0, 0)
-			.lineTo(gridCellSize, 0)
-			.stroke({
-				width: lineWidth,
-				color: 0xffffff,
-				alpha: 0.25,
-				alignment: 0,
-			});
+			.rect(0, 0, lineWidth, gridCellSize)
+			.rect(lineWidth, 0, Math.max(0, gridCellSize - lineWidth), lineWidth)
+			.fill({ color: 0xffffff, alpha: 0.25 });
 
 		const generated = app.renderer.generateTexture({
 			target: graphics,
 			frame: new Rectangle(0, 0, gridCellSize, gridCellSize),
+			resolution: 1,
+			textureSourceOptions: {
+				scaleMode: 'nearest',
+				addressMode: 'repeat',
+			},
 		});
-		generated.source.scaleMode = 'nearest';
 		graphics.destroy();
 
 		setTexture(generated);
 
 		return () => {
-			generated.destroy(true);
+			// Defer GPU disposal by one frame so TilingSprite swaps to the next texture first
+			requestAnimationFrame(() => generated.destroy(true));
 		};
 	}, [app, isInitialised, gridCellSize, scale]);
 

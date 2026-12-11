@@ -6,6 +6,21 @@ import ps2pPng from '../../static/font/ps2p_0.png';
 export const PIXEL_FONT_FAMILY = 'Press Start 2P';
 const CACHE_KEY = `${PIXEL_FONT_FAMILY}-bitmap`;
 
+/** Whether every character of `text` has a glyph in `font`. BitmapText silently draws nothing for missing glyphs. */
+export function isFontSupported(text: string, font: { chars: Record<string, unknown> }): boolean {
+	for (const char of text) {
+		if (char === '\n' || char === '\r') continue;
+		if (font.chars[char] === undefined) return false;
+	}
+	return true;
+}
+
+/** Whether the loaded editor bitmap font can draw every character of `text`. */
+export function editorFontSupports(text: string): boolean {
+	const font = Cache.get<BitmapFont>(CACHE_KEY);
+	return font !== undefined && isFontSupported(text, font);
+}
+
 let loading: Promise<boolean> | undefined;
 
 /** Loads the bundled Press Start 2P bitmap font into Pixi's cache once (reusing it if already loaded by a host app). */

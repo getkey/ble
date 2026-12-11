@@ -1,4 +1,4 @@
-import { configureStore, createListenerMiddleware, type Middleware } from '@reduxjs/toolkit';
+import { configureStore, createListenerMiddleware, createSelector, type Middleware } from '@reduxjs/toolkit';
 import { saveAs } from 'file-saver';
 import { toast } from 'react-toastify';
 
@@ -153,19 +153,24 @@ export const selectLevel = (state: EditorRootState): LevelState => levelHistoryS
 export const selectCanUndo = (state: EditorRootState): boolean => levelHistorySelectors.selectCanUndo(state.level);
 export const selectCanRedo = (state: EditorRootState): boolean => levelHistorySelectors.selectCanRedo(state.level);
 
-export function selectSelectedEntities(state: EditorRootState): EditorEntity[] {
-	const idSet = new Set(state.editor.selectionIds);
-	if (idSet.size === 0) return [];
-	return selectLevel(state).entities.filter((entity) => idSet.has(entity.id));
-}
+const ALL_MODES = Object.values(EditorMode);
+const MODES_WITHOUT_ADD_VERTEX = ALL_MODES.filter((mode) => mode !== EditorMode.addVertex);
+const EMPTY_ENTITIES: EditorEntity[] = [];
 
-export function selectAvailableModes(state: EditorRootState): EditorMode[] {
-	const selected = selectSelectedEntities(state);
-	if (selected.length === 1 && isPolygonEntity(selected[0]!)) {
-		return Object.values(EditorMode);
-	}
-	return Object.values(EditorMode).filter((mode) => mode !== EditorMode.addVertex);
-}
+export const selectSelectedEntities = createSelector(
+	[(state: EditorRootState) => selectLevel(state).entities, (state: EditorRootState) => state.editor.selectionIds],
+	(entities, selectionIds): EditorEntity[] => {
+		if (selectionIds.length === 0) return EMPTY_ENTITIES;
+		const idSet = new Set(selectionIds);
+		return entities.filter((entity) => idSet.has(entity.id));
+	},
+);
+
+export const selectAvailableModes = createSelector(
+	[selectSelectedEntities],
+	(selected): EditorMode[] =>
+		selected.length === 1 && isPolygonEntity(selected[0]!) ? ALL_MODES : MODES_WITHOUT_ADD_VERTEX,
+);
 
 // Composite actions / thunks
 

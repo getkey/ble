@@ -1,6 +1,6 @@
-import React, { FunctionComponent, ChangeEvent, FocusEvent, useEffect, useReducer } from 'react';
+import React, { useEffect, useReducer, type ChangeEvent, type FocusEvent, type FunctionComponent } from 'react';
 
-import { isMultiple } from 'src/utils/math';
+import { isMultiple } from '../utils/math';
 
 type Props = {
 	value: number;
@@ -15,15 +15,17 @@ type Props = {
 type State = {
 	innerValue: string;
 	latestValidValue: number;
-}
+};
 
-type Action = {
-	type: 'set';
-	value: string;
-	valueAsNumber: number;
-} | {
-	type: 'resetLatestSafe';
-}
+type Action =
+	| {
+		type: 'set';
+		value: string;
+		valueAsNumber: number;
+	}
+	| {
+		type: 'resetLatestSafe';
+	};
 
 function isValid(val: number, { min, max, step }: { min?: number; max?: number; step?: number }) {
 	return (
@@ -44,7 +46,6 @@ const NumberInput: FunctionComponent<Props> = ({ value, onChange, onBlur, min, m
 					...state,
 					innerValue: action.value,
 					latestValidValue: safeValue,
-
 				};
 			}
 			case 'resetLatestSafe':

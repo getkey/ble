@@ -1,16 +1,24 @@
-import React, { FunctionComponent, ChangeEvent, FocusEvent } from 'react';
-import { observer } from 'mobx-react-lite';
+import React, { type ChangeEvent, type FocusEvent, type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
-import { faUndo, faRedo } from '@fortawesome/free-solid-svg-icons';
+import { faRedo, faUndo } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
-import { useStore } from 'src/hooks/useStore';
-import { useDispatch } from 'src/hooks/useDispatch';
-import NumberInput from 'src/components/NumberInput';
-import LoadSave from 'src/components/LoadSave';
-import HomeButton from 'src/components/HomeButton';
-import { buttonCss } from 'src/utils/buttons';
-import { MAX_TIMING } from 'src/utils/level';
+import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
+import { selectCanRedo, selectCanUndo, selectLevel } from '../store/index';
+import {
+	redo,
+	set2StarsTime,
+	set3StarsTime,
+	setLevelName,
+	startUndoGroup,
+	stopUndoGroup,
+	undo,
+} from '../store/levelSlice';
+import { buttonCss } from '../utils/buttons';
+import { MAX_TIMING } from '../utils/level';
+import HomeButton from './HomeButton';
+import LoadSave from './LoadSave';
+import NumberInput from './NumberInput';
 
 const StarInput = styled(NumberInput)`
 	width: 7ex;
@@ -20,7 +28,7 @@ const StarInput = styled(NumberInput)`
 `;
 
 const Bar = styled.div`
-	background-color: white; /* important when the background is black when in an iframe */
+	background-color: white; /* important when the background is black when embedded */
 	width: 100%;
 	display: flex;
 	flex-wrap: wrap;
@@ -56,44 +64,43 @@ const Button = styled.button`
 `;
 
 const MenuBar: FunctionComponent = () => {
-	const { level, undoManager } = useStore();
-	const dispatch = useDispatch();
+	const name = useEditorSelector((state) => selectLevel(state).name);
+	const timings = useEditorSelector((state) => selectLevel(state).timings);
+	const canUndo = useEditorSelector(selectCanUndo);
+	const canRedo = useEditorSelector(selectCanRedo);
+	const dispatch = useEditorDispatch();
 
 	function on2StarsChange(value: number): void {
-		level.set2StarsTime(value * 1000);
+		dispatch(set2StarsTime(value * 1000));
 	}
 	function on3StarsChange(value: number): void {
-		level.set3StarsTime(value * 1000);
+		dispatch(set3StarsTime(value * 1000));
 	}
 	function onNameChange(ev: ChangeEvent<HTMLInputElement>): void {
-		level.setName(ev.target.value);
+		dispatch(setLevelName(ev.target.value));
 	}
 
 	function onNameFocus(): void {
-		undoManager.startGroup();
+		dispatch(startUndoGroup());
 	}
 	function onNameBlur(ev: FocusEvent<HTMLInputElement>): void {
-		undoManager.stopGroup();
+		dispatch(stopUndoGroup());
 		ev.target.reportValidity();
 	}
 
 	function onStarFocus(): void {
-		undoManager.startGroup();
+		dispatch(startUndoGroup());
 	}
 	function onStarBlur(): void {
-		undoManager.stopGroup();
+		dispatch(stopUndoGroup());
 	}
 
 	function onUndo(): void {
-		dispatch({
-			type: 'undo',
-		});
+		dispatch(undo());
 	}
 
 	function onRedo(): void {
-		dispatch({
-			type: 'redo',
-		});
+		dispatch(redo());
 	}
 
 	return (
@@ -101,7 +108,7 @@ const MenuBar: FunctionComponent = () => {
 			<Line>
 				<LevelNameInput
 					type="text"
-					value={level.name}
+					value={name}
 					onChange={onNameChange}
 					onFocus={onNameFocus}
 					onBlur={onNameBlur}
@@ -110,14 +117,14 @@ const MenuBar: FunctionComponent = () => {
 				/>
 				<Table>
 					<TableRow
-						title={`Finish in ${level.timings[0] / 1000}s or less to get 2 stars`}
+						title={`Finish in ${timings[0] / 1000}s or less to get 2 stars`}
 					>
 						<Text>★★</Text>
 						<StarInput
 							min={0}
 							max={MAX_TIMING / 1000}
 							step={0.001}
-							value={level.timings[0] / 1000}
+							value={timings[0] / 1000}
 							onChange={on2StarsChange}
 							onFocus={onStarFocus}
 							onBlur={onStarBlur}
@@ -126,14 +133,14 @@ const MenuBar: FunctionComponent = () => {
 						<Text>secs</Text>
 					</TableRow>
 					<TableRow
-						title={`Finish in ${level.timings[1] / 1000}s or less to get 3 stars`}
+						title={`Finish in ${timings[1] / 1000}s or less to get 3 stars`}
 					>
 						<Text>★★★</Text>
 						<StarInput
 							min={0}
 							max={MAX_TIMING / 1000}
 							step={0.001}
-							value={level.timings[1] / 1000}
+							value={timings[1] / 1000}
 							onChange={on3StarsChange}
 							onFocus={onStarFocus}
 							onBlur={onStarBlur}
@@ -144,21 +151,21 @@ const MenuBar: FunctionComponent = () => {
 				</Table>
 			</Line>
 			<Line>
-				<Button onClick={onUndo} disabled={!undoManager.canUndo}>
-					<FontAwesomeIcon icon={faUndo}/>
+				<Button onClick={onUndo} disabled={!canUndo}>
+					<FontAwesomeIcon icon={faUndo} />
 					&#32;
 					Undo
 				</Button>
-				<Button onClick={onRedo} disabled={!undoManager.canRedo}>
-					<FontAwesomeIcon icon={faRedo}/>
+				<Button onClick={onRedo} disabled={!canRedo}>
+					<FontAwesomeIcon icon={faRedo} />
 					&#32;
 					Redo
 				</Button>
-				<LoadSave/>
-				<HomeButton/>
+				<LoadSave />
+				<HomeButton />
 			</Line>
 		</Bar>
 	);
 };
 
-export default observer(MenuBar);
+export default MenuBar;

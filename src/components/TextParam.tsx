@@ -1,15 +1,26 @@
-import React, { FunctionComponent, ChangeEvent, Fragment, useRef } from 'react';
-import { observer } from 'mobx-react-lite';
+import React, { Fragment, useRef, type ChangeEvent, type FunctionComponent } from 'react';
 import languages from 'iso-639-1';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faTrashAlt, faLanguage, faAlignLeft, faTextHeight } from '@fortawesome/free-solid-svg-icons';
+import { faAlignLeft, faLanguage, faTextHeight, faTrashAlt } from '@fortawesome/free-solid-svg-icons';
 
-import { useStore } from 'src/hooks/useStore';
-import DangerButton from 'src/components/DangerButton';
-import { ITextParams, Align } from 'src/models/TextParams';
-import NumberInput from 'src/components/NumberInput';
-import InfiniteRange from 'src/components/InfiniteRange';
+import { useEditorDispatch } from '../hooks/useEditorStore';
+import {
+	removeTextLang,
+	setTextAlign,
+	setTextCopy,
+	setTextFontSize,
+	startUndoGroup,
+	stopUndoGroup,
+} from '../store/levelSlice';
+import type { TextEntity } from '../store/types';
+import type { Align } from '../types/snapshot';
+import DangerButton from './DangerButton';
+import InfiniteRange from './InfiniteRange';
+import NumberInput from './NumberInput';
+
+const ALIGN_OPTIONS: readonly Align[] = ['left', 'center', 'right', 'justify'];
+const ALL_LANGUAGE_CODES = languages.getAllCodes();
 
 const LanguageList = styled.div`
 	display: table;
@@ -32,48 +43,42 @@ const SizeInput = styled(NumberInput)`
 `;
 
 type Props = {
-	params: ITextParams;
-}
+	entityId: string;
+	params: TextEntity['params'];
+};
 
-const ParamsBox: FunctionComponent<Props> = ({ params }) => {
-	const selectRef = useRef(null);
-	const { undoManager } = useStore();
+const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
+	const selectRef = useRef<HTMLSelectElement | null>(null);
+	const dispatch = useEditorDispatch();
 
 	const onChangeText = (ev: ChangeEvent<HTMLTextAreaElement>, code: string): void => {
-		params.setCopy(code, ev.target.value);
+		dispatch(setTextCopy({ id: entityId, lang: code, text: ev.target.value }));
 	};
 
-	function onTextFocus(): void {
-		undoManager.startGroup();
+	function onFocus(): void {
+		dispatch(startUndoGroup());
 	}
-	function onTextBlur(): void {
-		undoManager.stopGroup();
+	function onBlur(): void {
+		dispatch(stopUndoGroup());
 	}
 
 	const onAddLanguage = (): void => {
 		if (selectRef.current === null) return;
-
-		// why is typescript being dumb?
-		// @ts-expect-error
-		params.setCopy(selectRef.current.value, '');
+		dispatch(setTextCopy({ id: entityId, lang: selectRef.current.value, text: '' }));
 	};
 
 	const onRemoveLanguage = (code: string): void => {
-		if (selectRef.current === null) return;
-
-		params.removeLang(code);
+		dispatch(removeTextLang({ id: entityId, lang: code }));
 	};
 
-	const unusedLanguages = Object.entries(params.copy)
-		.filter(([, copy]) => copy === undefined)
-		.map(([code]) => code);
+	const unusedLanguages = ALL_LANGUAGE_CODES.filter((code) => params.copy[code] === undefined);
 
 	const onChangeAlign = (ev: ChangeEvent<HTMLSelectElement>): void => {
-		params.setAlign(ev.target.value as Align);
+		dispatch(setTextAlign({ id: entityId, align: ev.target.value as Align }));
 	};
 
 	const onChangeFontSize = (fontSize: number): void => {
-		params.setFontSize(fontSize);
+		dispatch(setTextFontSize({ id: entityId, fontSize }));
 	};
 
 	return (
@@ -90,7 +95,7 @@ const ParamsBox: FunctionComponent<Props> = ({ params }) => {
 										onClick={(): void => onRemoveLanguage(code)}
 										title="Remove language"
 									>
-										<FontAwesomeIcon icon={faTrashAlt}/>
+										<FontAwesomeIcon icon={faTrashAlt} />
 									</DangerButton>
 								)}
 							</div>
@@ -101,8 +106,8 @@ const ParamsBox: FunctionComponent<Props> = ({ params }) => {
 								wrap="off"
 								value={copy}
 								onChange={(ev): void => onChangeText(ev, code)}
-								onFocus={onTextFocus}
-								onBlur={onTextBlur}
+								onFocus={onFocus}
+								onBlur={onBlur}
 								minLength={1}
 							/>
 						</LanguageRow>
@@ -116,25 +121,25 @@ const ParamsBox: FunctionComponent<Props> = ({ params }) => {
 						))}
 					</select>
 					<button onClick={onAddLanguage}>
-						<FontAwesomeIcon icon={faLanguage}/>
-					&#32;
-					Add language
+						<FontAwesomeIcon icon={faLanguage} />
+						&#32;
+						Add language
 					</button>
 				</div>
 			)}
 			<label>
-				<FontAwesomeIcon icon={faAlignLeft}/>
+				<FontAwesomeIcon icon={faAlignLeft} />
 				&#32;
 				align:
 				&#32;
 				<select value={params.align} onChange={onChangeAlign}>
-					{Object.values(Align).map((align) => (
+					{ALIGN_OPTIONS.map((align) => (
 						<option key={align} value={align}>{align}</option>
 					))}
 				</select>
 			</label>
 			<label>
-				<FontAwesomeIcon icon={faTextHeight}/>
+				<FontAwesomeIcon icon={faTextHeight} />
 				&#32;
 				size:
 				&#32;
@@ -143,6 +148,8 @@ const ParamsBox: FunctionComponent<Props> = ({ params }) => {
 					min={1}
 					step={1}
 					onChange={onChangeFontSize}
+					onFocus={onFocus}
+					onBlur={onBlur}
 				/>
 			</label>
 			<InfiniteRange
@@ -150,9 +157,11 @@ const ParamsBox: FunctionComponent<Props> = ({ params }) => {
 				min={1}
 				step={1}
 				onChange={onChangeFontSize}
+				onFocus={onFocus}
+				onBlur={onBlur}
 			/>
 		</Fragment>
 	);
 };
 
-export default observer(ParamsBox);
+export default TextParam;

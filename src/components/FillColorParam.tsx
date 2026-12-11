@@ -1,51 +1,47 @@
-import React, { FunctionComponent, ChangeEvent } from 'react';
-import { utils } from 'pixi.js';
+import React, { type ChangeEvent, type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
-import { observer } from 'mobx-react-lite';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPalette } from '@fortawesome/free-solid-svg-icons';
 
-import { useStore } from 'src/hooks/useStore';
+import { useEditorDispatch } from '../hooks/useEditorStore';
+import { setEntityFillColor, startUndoGroup, stopUndoGroup } from '../store/levelSlice';
+import { hexToString, stringToHex } from '../utils/color';
 
 const Container = styled.div`
 	display: flex;
 	flex-direction: column;
 `;
 
-interface ColorParams {
-	fillColor: number;
-	setFillColor: (fillColor: number) => void;
-}
-
 type Props = {
-	params: ColorParams,
+	entityId: string;
+	fillColor: number;
 };
 
-const AngleParam: FunctionComponent<Props> = ({ params }) => {
-	const { undoManager } = useStore();
+const FillColorParam: FunctionComponent<Props> = ({ entityId, fillColor }) => {
+	const dispatch = useEditorDispatch();
 
-	const onInput = (ev: ChangeEvent<HTMLInputElement>): void => {
-		params.setFillColor(utils.string2hex(ev.target.value));
+	const onChange = (ev: ChangeEvent<HTMLInputElement>): void => {
+		dispatch(setEntityFillColor({ id: entityId, fillColor: stringToHex(ev.target.value) }));
 	};
 
 	function onFocus(): void {
-		undoManager.startGroup();
+		dispatch(startUndoGroup());
 	}
 	function onBlur(): void {
-		undoManager.stopGroup();
+		dispatch(stopUndoGroup());
 	}
 
 	return (
 		<Container>
 			<label>
-				<FontAwesomeIcon icon={faPalette}/>
+				<FontAwesomeIcon icon={faPalette} />
 				&#32;
 				fill color:
 				&#32;
 				<input
 					type="color"
-					value={utils.hex2string(params.fillColor)}
-					onInput={onInput}
+					value={hexToString(fillColor)}
+					onChange={onChange}
 					onFocus={onFocus}
 					onBlur={onBlur}
 				/>
@@ -54,4 +50,4 @@ const AngleParam: FunctionComponent<Props> = ({ params }) => {
 	);
 };
 
-export default observer(AngleParam);
+export default FillColorParam;

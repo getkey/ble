@@ -1,81 +1,78 @@
-import React, { FunctionComponent } from 'react';
-import { observer } from 'mobx-react-lite';
+import React, { type FunctionComponent } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTrashAlt } from '@fortawesome/free-solid-svg-icons';
 
-import { useStore } from 'src/hooks/useStore';
-import Box from 'src/components/Box';
-import TextParam from 'src/components/TextParam';
-import AngleParam from 'src/components/AngleParam';
-import StaticParam from 'src/components/StaticParam';
-import HoppiParam from 'src/components/HoppiParam';
-import RadiusParam from 'src/components/RadiusParam';
-import FillColorParam from 'src/components/FillColorParam';
-import OpacityParam from 'src/components/OpacityParam';
-import ZOrderParam from 'src/components/ZOrderParam';
-import DangerButton from 'src/components/DangerButton';
-import VerticesParam from 'src/components/VerticesParam';
-import DestinationParam from 'src/components/DestinationParam';
-import TextureMirroringParam from 'src/components/TextureMirroringParam';
-import Hoppi from 'src/models/Hoppi';
-import Text from 'src/models/Text';
-import Entity from 'src/models/Entity';
-import VerticesParamsM from 'src/models/VerticesParams';
+import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
+import { entityDisplayName, isPolygonEntity } from '../store/geometry';
+import { selectSelectedEntities } from '../store/index';
+import { removeEntities } from '../store/levelSlice';
+import AngleParam from './AngleParam';
+import Box from './Box';
+import DangerButton from './DangerButton';
+import DestinationParam from './DestinationParam';
+import FillColorParam from './FillColorParam';
+import HoppiParam from './HoppiParam';
+import OpacityParam from './OpacityParam';
+import RadiusParam from './RadiusParam';
+import StaticParam from './StaticParam';
+import TextParam from './TextParam';
+import TextureMirroringParam from './TextureMirroringParam';
+import VerticesParam from './VerticesParam';
+import ZOrderParam from './ZOrderParam';
 
 const ParamsBox: FunctionComponent = () => {
-	const { editor: { selection } } = useStore();
+	const selected = useEditorSelector(selectSelectedEntities);
+	const dispatch = useEditorDispatch();
 
-	if (selection.size === 0) return null;
+	if (selected.length === 0) return null;
 
-	if (selection.size > 1) {
+	if (selected.length > 1) {
 		return (
-			<Box title={`${selection.size} entities selected`}/>
+			<Box title={`${selected.length} entities selected`} />
 		);
 	}
 
-	const selectedEntity = Array.from(selection.values())[0];
+	const selectedEntity = selected[0]!;
 
 	function onDelete(): void {
-		selectedEntity.remove();
+		dispatch(removeEntities([selectedEntity.id]));
 	}
 
 	return (
-		<Box title={selectedEntity.displayName}>
-			{Hoppi.is(selectedEntity) && (
-				<HoppiParam hoppi={selectedEntity}/>
+		<Box title={entityDisplayName(selectedEntity)}>
+			{selectedEntity.kind === 'hoppi' && (
+				<HoppiParam hoppi={selectedEntity} />
 			)}
-			{Text.is(selectedEntity) && (
-				<TextParam params={selectedEntity.params}/>
+			{selectedEntity.kind === 'text' && (
+				<TextParam entityId={selectedEntity.id} params={selectedEntity.params} />
 			)}
-			{('params' in selectedEntity) && ('setRadius' in selectedEntity.params) && ('radius' in selectedEntity.params) && (
-				<RadiusParam params={selectedEntity.params}/>
+			{selectedEntity.kind === 'ball' && (
+				<RadiusParam entityId={selectedEntity.id} radius={selectedEntity.params.radius} />
 			)}
-			{('params' in selectedEntity) && ('setIsStatic' in selectedEntity.params) && ('isStatic' in selectedEntity.params) && (
-				<StaticParam params={selectedEntity.params}/>
+			{'isStatic' in selectedEntity.params && (
+				<StaticParam entityId={selectedEntity.id} isStatic={selectedEntity.params.isStatic} />
 			)}
-			{('params' in selectedEntity) && ('setFillColor' in selectedEntity.params) && ('fillColor' in selectedEntity.params) && (
-				<FillColorParam params={selectedEntity.params}/>
+			{'fillColor' in selectedEntity.params && (
+				<FillColorParam entityId={selectedEntity.id} fillColor={selectedEntity.params.fillColor} />
 			)}
-			{('params' in selectedEntity) && ('setOpacity' in selectedEntity.params) && ('opacity' in selectedEntity.params) && (
-				<OpacityParam params={selectedEntity.params}/>
+			{'opacity' in selectedEntity.params && (
+				<OpacityParam entityId={selectedEntity.id} opacity={selectedEntity.params.opacity} />
 			)}
-			{('params' in selectedEntity) && ('setAngle' in selectedEntity.params) && ('angle' in selectedEntity.params) && (
-				<AngleParam params={selectedEntity.params}/>
+			{'angle' in selectedEntity.params && (
+				<AngleParam entityId={selectedEntity.id} angle={selectedEntity.params.angle} />
 			)}
-			{('params' in selectedEntity) && ('destination' in selectedEntity.params) && (
-				<DestinationParam params={selectedEntity.params}/>
+			{selectedEntity.kind === 'door' && (
+				<DestinationParam entityId={selectedEntity.id} destination={selectedEntity.params.destination} />
 			)}
-			{('params' in selectedEntity) && ('setRightFacing' in selectedEntity.params) && ('rightFacing' in selectedEntity.params) && (
-				<TextureMirroringParam params={selectedEntity.params}/>
+			{selectedEntity.kind === 'door' && (
+				<TextureMirroringParam entityId={selectedEntity.id} rightFacing={selectedEntity.params.rightFacing} />
 			)}
-			{Entity.is(selectedEntity) && (
-				<ZOrderParam entity={selectedEntity}/>
-			)}
-			{('params' in selectedEntity) && VerticesParamsM.is(selectedEntity.params) && (
-				<VerticesParam params={selectedEntity.params}/>
+			<ZOrderParam entity={selectedEntity} />
+			{isPolygonEntity(selectedEntity) && (
+				<VerticesParam vertices={selectedEntity.params.vertices} />
 			)}
 			<DangerButton onClick={onDelete}>
-				<FontAwesomeIcon icon={faTrashAlt}/>
+				<FontAwesomeIcon icon={faTrashAlt} />
 				&#32;
 				Delete entity
 			</DangerButton>
@@ -83,4 +80,4 @@ const ParamsBox: FunctionComponent = () => {
 	);
 };
 
-export default observer(ParamsBox);
+export default ParamsBox;

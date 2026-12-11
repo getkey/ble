@@ -1,21 +1,23 @@
-import React, { FunctionComponent, ChangeEvent, FocusEvent, useState, useEffect } from 'react';
-import { observer } from 'mobx-react-lite';
+import React, { useEffect, useState, type ChangeEvent, type FocusEvent, type FunctionComponent } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLink } from '@fortawesome/free-solid-svg-icons';
 
-import { IDestinationParams, doorDestinationRegex } from 'src/models/DestinationParams';
-
+import { useEditorDispatch } from '../hooks/useEditorStore';
+import { setDoorDestination } from '../store/levelSlice';
+import { doorDestinationRegex } from '../store/types';
 
 type Props = {
-	params: IDestinationParams,
+	entityId: string;
+	destination?: string;
 };
 
-const DestinationParam: FunctionComponent<Props> = ({ params }) => {
-	const [destination, setDestination] = useState(params.destination);
+const DestinationParam: FunctionComponent<Props> = ({ entityId, destination: propDestination }) => {
+	const dispatch = useEditorDispatch();
+	const [destination, setDestination] = useState(propDestination);
 
 	useEffect(() => {
-		setDestination(params.destination);
-	}, [params.destination]);
+		setDestination(propDestination);
+	}, [propDestination]);
 
 	const onChange = (ev: ChangeEvent<HTMLInputElement>): void => {
 		setDestination(ev.target.value);
@@ -27,7 +29,7 @@ const DestinationParam: FunctionComponent<Props> = ({ params }) => {
 
 		if (valid) {
 			const value = ev.target.value === '' ? undefined : ev.target.value;
-			params.setDestination(value);
+			dispatch(setDoorDestination({ id: entityId, destination: value }));
 		}
 	};
 
@@ -41,14 +43,15 @@ const DestinationParam: FunctionComponent<Props> = ({ params }) => {
 
 	return (
 		<label title="The level where this door leads. Leave empty to go to the menu.">
-			<FontAwesomeIcon icon={faLink}/>
+			<FontAwesomeIcon icon={faLink} />
 			&#32;
 			destination level:
 			&#32;
 			<input
 				type="text"
 				value={destination ?? ''}
-				onChange={onChange} placeholder="https://bombhopper.io/?level=b3cd72ad-e47c-4aac-a720-3ea871d0330c"
+				onChange={onChange}
+				placeholder="https://bombhopper.io/?level=b3cd72ad-e47c-4aac-a720-3ea871d0330c"
 				pattern={doorDestinationRegex.source}
 				onBlur={onBlur}
 			/>
@@ -56,4 +59,4 @@ const DestinationParam: FunctionComponent<Props> = ({ params }) => {
 	);
 };
 
-export default observer(DestinationParam);
+export default DestinationParam;

@@ -1,29 +1,31 @@
-import React, { FunctionComponent, ChangeEvent } from 'react';
-import { observer } from 'mobx-react-lite';
+import React, { type ChangeEvent, type FunctionComponent } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faReply } from '@fortawesome/free-solid-svg-icons';
 
-import { ITextureMirroringParams } from 'src/models/TextureMirroringParams';
-
+import { useEditorDispatch } from '../hooks/useEditorStore';
+import { setDoorRightFacing } from '../store/levelSlice';
 
 type Props = {
-	params: ITextureMirroringParams,
+	entityId: string;
+	rightFacing: boolean;
 };
 
-const TextureMirroringParam: FunctionComponent<Props> = ({ params }) => {
+const TextureMirroringParam: FunctionComponent<Props> = ({ entityId, rightFacing }) => {
+	const dispatch = useEditorDispatch();
+
 	const onToggleFacing = (ev: ChangeEvent<HTMLInputElement>): void => {
-		params.setRightFacing(ev.target.checked);
+		dispatch(setDoorRightFacing({ id: entityId, rightFacing: ev.target.checked }));
 	};
 
 	return (
 		<label>
-			<FontAwesomeIcon icon={faReply}/>
+			<FontAwesomeIcon icon={faReply} />
 			&#32;
 			flip horizontally:
 			&#32;
-			<input type="checkbox" checked={params.rightFacing} onChange={onToggleFacing}/>
+			<input type="checkbox" checked={rightFacing} onChange={onToggleFacing} />
 		</label>
 	);
 };
 
-export default observer(TextureMirroringParam);
+export default TextureMirroringParam;

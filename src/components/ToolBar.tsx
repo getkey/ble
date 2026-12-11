@@ -1,11 +1,11 @@
-import React, { FunctionComponent } from 'react';
+import React, { type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
-import { observer } from 'mobx-react-lite';
 
-import { useStore } from 'src/hooks/useStore';
-import ModeBar from 'src/components/ModeBar';
-import NumberInput from 'src/components/NumberInput';
-import ClearButton from 'src/components/ClearButton';
+import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
+import { setGridCellSize } from '../store/editorSlice';
+import ClearButton from './ClearButton';
+import ModeBar from './ModeBar';
+import NumberInput from './NumberInput';
 
 const GridSizeInput = styled(NumberInput)`
 	width: 6ex;
@@ -22,19 +22,20 @@ const Container = styled.div`
 `;
 
 const ToolBar: FunctionComponent = () => {
-	const { editor } = useStore();
+	const gridCellSize = useEditorSelector((state) => state.editor.gridCellSize);
+	const dispatch = useEditorDispatch();
 
 	function onCellSizeChange(value: number): void {
-		editor.setGridCellSize(value);
+		dispatch(setGridCellSize(value));
 	}
 
 	return (
 		<Container>
-			<ModeBar/>
-			<label>Grid size: <GridSizeInput min={0} value={editor.gridCellSize} onChange={onCellSizeChange}/></label>
-			<ClearButton/>
+			<ModeBar />
+			<label>Grid size: <GridSizeInput min={0} value={gridCellSize} onChange={onCellSizeChange} /></label>
+			<ClearButton />
 		</Container>
 	);
 };
 
-export default observer(ToolBar);
+export default ToolBar;

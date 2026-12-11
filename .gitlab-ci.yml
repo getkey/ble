@@ -1,12 +1,10 @@
 default:
-  image: node:24-alpine # Node 25+ images no longer ship yarn
+  image: node:24-alpine
   cache:
     paths:
     - node_modules/
-    - .yarn-cache
 
 variables:
-  YARN_CACHE_FOLDER: .yarn-cache
   HUSKY: 0
 
 stages:
@@ -27,7 +25,7 @@ wasm:
     - rustup target add wasm32-unknown-unknown
     - curl -sSfL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz"
       | tar xz -C /usr/local/bin --strip-components=1 "wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl/wasm-bindgen"
-    - curl -sSfL "https://github.com/WebAssembly/binaryen/releases/download/version_${BINARYEN_VERSION}/binaryen-version_${BINARYEN_VERSION}-x86_64-linux.tar.gz"
+    - curl -sSfL "https://github.com/WebAssembly/binaryen/releases/download/version_${BINARYEN_VERSION}/binaryen-version_${BINARYEN_VERSION}-x86_64-unknown-linux-musl.tar.gz"
       | tar xz -C /usr/local/bin --strip-components=2 "binaryen-version_${BINARYEN_VERSION}/bin/wasm-opt"
   script:
     - cargo test --locked
@@ -39,17 +37,17 @@ wasm:
 validate:
   stage: build
   before_script:
-    - yarn install
+    - npm ci
   script:
-    - yarn lint
-    - yarn test
+    - npm run typecheck
+    - npm test
 
 build_js:
   stage: build
   before_script:
-    - yarn install --production=false # get the devDeps
+    - npm ci
   script:
-    - yarn build:prod
+    - npm run build:prod
   artifacts:
     paths:
       - dist/

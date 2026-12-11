@@ -1,8 +1,9 @@
-import React, { FunctionComponent } from 'react';
+import React, { type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
 
-import { useDispatch } from 'src/hooks/useDispatch';
-import ButtonReset from 'src/components/ButtonReset';
+import { useEditorDispatch } from '../hooks/useEditorStore';
+import { zoomBy } from '../store/editorSlice';
+import ButtonReset from './ButtonReset';
 
 const Container = styled.div`
 	position: absolute;
@@ -18,22 +19,21 @@ const Button = styled(ButtonReset)`
 	padding: 2px 4px;
 	font-size: 1.2rem;
 	font-weight: bold;
-
 `;
 
 const Separator = styled.hr`
 	margin: 0 4px;
-	color: rgba(0,0,0, 0.5);
+	color: rgba(0, 0, 0, 0.5);
 `;
 
 const ZoomButtons: FunctionComponent = () => {
-	const dispatch = useDispatch();
+	const dispatch = useEditorDispatch();
 
 	return (
 		<Container>
-			<Button onClick={(): void => dispatch({ type: 'zoom', factor: 1.1 })}>+</Button>
-			<Separator/>
-			<Button onClick={(): void => dispatch({ type: 'zoom', factor: 0.9 })}>-</Button>
+			<Button onClick={(): void => { dispatch(zoomBy(1.1)); }}>+</Button>
+			<Separator />
+			<Button onClick={(): void => { dispatch(zoomBy(0.9)); }}>-</Button>
 		</Container>
 	);
 };

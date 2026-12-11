@@ -1,8 +1,8 @@
-import React, { FunctionComponent, ReactNode } from 'react';
+import React, { type FunctionComponent, type ReactNode } from 'react';
 import styled from '@emotion/styled';
-import { utils } from 'pixi.js';
 
-import { selectColor } from 'src/config';
+import { selectColor } from '../config';
+import { hexToString } from '../utils/color';
 
 const Container = styled.div`
 	background-color: white;
@@ -19,7 +19,7 @@ const Container = styled.div`
 	}
 `;
 export const Title = styled.h2`
-	background-color: ${utils.hex2string(selectColor)};
+	background-color: ${hexToString(selectColor)};
 	margin: 0;
 	/* hide part of title if too big */
 	white-space: nowrap;
@@ -38,7 +38,6 @@ type Props = {
 };
 
 const Box: FunctionComponent<Props> = ({ children, title }) => {
-
 	if (title === undefined) {
 		return (
 			<Container>

@@ -1,53 +1,67 @@
-import { CustomPIXIComponent } from 'react-pixi-fiber';
-import { Graphics, utils } from 'pixi.js';
+import React, { useCallback, type FunctionComponent } from 'react';
 import { lab } from 'd3-color';
 import { interpolateLab } from 'd3-interpolate';
+import type { FederatedPointerEvent, Graphics } from 'pixi.js';
 
-import { lineWidth, hoppiColor, darkSlateGray, eyeColor, hoppiSize } from 'src/config';
-import grabbable from 'src/utils/grabbable';
+import { darkSlateGray, eyeColor, hoppiColor, hoppiSize, lineWidth } from '../config';
+import { hexToString, stringToHex } from '../utils/color';
+import './pixiExtend';
 
-type Props = unknown;
+const bodyLineColor = stringToHex(
+	lab(hexToString(hoppiColor))
+		.brighter(0.1)
+		.formatHex(),
+);
 
-export const behavior = {
-	customDisplayObject: (): Graphics => new Graphics(),
-	customApplyProps: function(instance: Graphics, oldProps: Props, newProps: Props): void {
-		instance.clear();
+const bodyFillColor = stringToHex(
+	lab(
+		interpolateLab(
+			hexToString(hoppiColor),
+			hexToString(darkSlateGray),
+		)(0.4),
+	).formatHex(),
+);
+
+type Props = {
+	x: number;
+	y: number;
+	rotation: number;
+	onPointerDown?: (ev: FederatedPointerEvent) => void;
+};
+
+const Hoppi: FunctionComponent<Props> = ({ x, y, rotation, onPointerDown }) => {
+	const draw = useCallback((g: Graphics) => {
+		g.clear();
 
 		// body
-		const lineColor = utils.string2hex(
-			lab(utils.hex2string(hoppiColor))
-				.brighter(0.1)
-				.formatHex(),
-		);
-		instance.lineStyle(lineWidth, lineColor, 1, 0);
-		const fillColor = utils.string2hex(
-			lab(
-				interpolateLab(
-					utils.hex2string(hoppiColor),
-					utils.hex2string(darkSlateGray),
-				)(0.4),
-			).formatHex(),
-		);
-		instance.beginFill(fillColor);
-
-		instance.drawRect(-20, -20, hoppiSize, hoppiSize);
+		g.rect(-20, -20, hoppiSize, hoppiSize)
+			.fill(bodyFillColor)
+			.stroke({
+				width: lineWidth,
+				color: bodyLineColor,
+				alignment: 0,
+			});
 
 		// face
 		const faceLineWidth = 3;
-		instance.lineStyle(0);
-		instance.beginFill(eyeColor);
+		// left eye, right eye, mouth
+		g.rect(-5, -10, faceLineWidth, 10)
+			.rect(5, -7, faceLineWidth, 6)
+			.rect(0, 6, faceLineWidth, 3)
+			.fill(eyeColor);
+	}, []);
 
-		// left eye
-		instance.drawRect(-5, -10, faceLineWidth, 10);
-
-		// right eye
-		instance.drawRect(5, -7, faceLineWidth, 6);
-
-		// mouth
-		instance.drawRect(0, 6, faceLineWidth, 3);
-
-		// @ts-expect-error
-		this.applyDisplayObjectProps(oldProps, newProps);
-	},
+	return (
+		<pixiGraphics
+			draw={draw}
+			x={x}
+			y={y}
+			rotation={rotation}
+			eventMode="static"
+			cursor="move"
+			onPointerDown={onPointerDown}
+		/>
+	);
 };
-export default grabbable(CustomPIXIComponent(behavior, 'Hoppi'));
+
+export default Hoppi;

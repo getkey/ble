@@ -1,4 +1,5 @@
-import { getBounds, getTextBounds, centerEntities } from 'src/utils/levelBounds';
+import { describe, expect, test } from 'vitest';
+import { getBounds, getTextBounds, centerEntities } from './levelBounds';
 
 describe('getBounds', () => {
 	test('polygon', () => {

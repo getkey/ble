@@ -1,33 +1,37 @@
-import React, { FunctionComponent, ReactNode } from 'react';
-import { Container } from 'react-pixi-fiber';
-import { observer } from 'mobx-react-lite';
+import React, { type FunctionComponent, type ReactNode } from 'react';
+import type { FederatedPointerEvent } from 'pixi.js';
 
-import { useStore } from 'src/hooks/useStore';
-import Grid from 'src/components/Grid';
+import { useEditorSelector } from '../hooks/useEditorStore';
+import { getCameraPos, getGlobalCursor } from '../store/editorSlice';
+import Grid from './Grid';
+import './pixiExtend';
 
 /**
  * This component makes the position of its children relative.
  * It's a sort of camera.
  */
-
 type Props = {
 	children: ReactNode;
-}
+	onBackgroundPointerDown: (ev: FederatedPointerEvent) => void;
+};
 
-const Level: FunctionComponent<Props> = ({ children }) => {
-	const { editor } = useStore();
+const Level: FunctionComponent<Props> = ({ children, onBackgroundPointerDown }) => {
+	const editor = useEditorSelector((state) => state.editor);
+	const cameraPos = getCameraPos(editor.renderZone);
+	const cursor = getGlobalCursor(editor.mode, editor.panning);
 
 	return (
-		<Container
-			pivot={editor.position.asPixiPoint}
-			scale={editor.scaleAsPixiPoint}
-			position={editor.cameraPos}
-			cursor={editor.globalCursor}
-			interactive={true} // for the cursor
+		<pixiContainer
+			pivot={editor.position}
+			scale={editor.scale}
+			position={cameraPos}
+			cursor={cursor}
+			eventMode="static"
 		>
-			<Grid/>
+			<Grid onBackgroundPointerDown={onBackgroundPointerDown} />
 			{children}
-		</Container>
+		</pixiContainer>
 	);
 };
-export default observer(Level);
+
+export default Level;

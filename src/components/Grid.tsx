@@ -1,60 +1,90 @@
-import React, { FunctionComponent, useContext, useMemo } from 'react';
-import { Graphics, RenderTexture, AbstractRenderer, SCALE_MODES } from 'pixi.js';
-import { TilingSprite, AppContext } from 'react-pixi-fiber';
-import { observer } from 'mobx-react-lite';
+import React, { useCallback, useEffect, useState, type FunctionComponent } from 'react';
+import { useApplication } from '@pixi/react';
+import { Graphics, Rectangle, type FederatedPointerEvent, type Texture } from 'pixi.js';
 
-import { useStore } from 'src/hooks/useStore';
-import { useDispatch } from 'src/hooks/useDispatch';
+import { useEditorSelector } from '../hooks/useEditorStore';
+import { screenToWorld } from '../store/editorSlice';
+import './pixiExtend';
 
-function makeTilingSprite(snapping: number, scale: number, renderer: AbstractRenderer): RenderTexture {
-	const graphics = new Graphics();
-	const lineWidth = Math.ceil(1/scale); // the grid lines should grow when small scale so they don't disapear
-	graphics.lineStyle(lineWidth, 0xffffff, 0.25, 0);
+type Props = {
+	onBackgroundPointerDown: (ev: FederatedPointerEvent) => void;
+};
 
-	graphics.moveTo(0, snapping);
-	graphics.lineTo(0, 0);
-	graphics.lineTo(snapping, 0);
+const Grid: FunctionComponent<Props> = ({ onBackgroundPointerDown }) => {
+	const editor = useEditorSelector((state) => state.editor);
+	const { app, isInitialised } = useApplication();
+	const [texture, setTexture] = useState<Texture | null>(null);
 
-	const renderTexture = RenderTexture.create({
-		width: snapping,
-		height: snapping,
-		scaleMode: SCALE_MODES.NEAREST, // it should always look sharp
-	});
-	renderer.render(graphics, {
-		renderTexture,
-	});
+	const { gridCellSize, scale, renderZone } = editor;
 
-	return renderTexture;
-}
+	useEffect(() => {
+		if (!isInitialised || !app.renderer || gridCellSize <= 0) {
+			setTexture(null);
+			return;
+		}
 
-const Level: FunctionComponent = () => {
-	const { editor } = useStore();
+		const graphics = new Graphics();
+		// the grid lines should grow when small scale so they don't disappear
+		const lineWidth = Math.ceil(1 / scale);
+		graphics
+			.moveTo(0, gridCellSize)
+			.lineTo(0, 0)
+			.lineTo(gridCellSize, 0)
+			.stroke({
+				width: lineWidth,
+				color: 0xffffff,
+				alpha: 0.25,
+				alignment: 0,
+			});
 
-	const { renderer } = useContext(AppContext);
-	const dispatch = useDispatch();
+		const generated = app.renderer.generateTexture({
+			target: graphics,
+			frame: new Rectangle(0, 0, gridCellSize, gridCellSize),
+		});
+		generated.source.scaleMode = 'nearest';
+		graphics.destroy();
 
-	const { x, y } = editor.screenToWorld({ x: 0, y: 0 });
+		setTexture(generated);
+
+		return () => {
+			generated.destroy(true);
+		};
+	}, [app, isInitialised, gridCellSize, scale]);
+
+	const topLeft = screenToWorld(editor, { x: 0, y: 0 });
+	const viewWidth = renderZone.width / scale;
+	const viewHeight = renderZone.height / scale;
+
+	const drawFallback = useCallback((g: Graphics) => {
+		g.clear();
+		g.rect(topLeft.x, topLeft.y, viewWidth, viewHeight).fill({ color: 0x000000, alpha: 0 });
+	}, [topLeft.x, topLeft.y, viewWidth, viewHeight]);
+
+	if (!isInitialised || gridCellSize <= 0 || !texture) {
+		return (
+			<pixiGraphics
+				draw={drawFallback}
+				eventMode="static"
+				onPointerDown={onBackgroundPointerDown}
+			/>
+		);
+	}
+
 	const gridPos = {
-		x: Math.round(x/editor.gridCellSize) * editor.gridCellSize,
-		y: Math.round(y/editor.gridCellSize) * editor.gridCellSize,
+		x: Math.floor(topLeft.x / gridCellSize) * gridCellSize,
+		y: Math.floor(topLeft.y / gridCellSize) * gridCellSize,
 	};
 
-	const texture = useMemo(() => {
-		return makeTilingSprite(editor.gridCellSize, editor.scale, renderer);
-	}, [editor.gridCellSize, editor.scale, renderer]);
-
-	const width = renderer.width * (1/editor.scale);
-	const height = renderer.height * (1/editor.scale);
-
 	return (
-		<TilingSprite
+		<pixiTilingSprite
 			position={gridPos}
 			texture={texture}
-			width={width}
-			height={height}
-			interactive
-			pointerdown={(ev): void => dispatch({ type: 'backgroundPointerDown', ev })}
+			width={viewWidth + gridCellSize * 2}
+			height={viewHeight + gridCellSize * 2}
+			eventMode="static"
+			onPointerDown={onBackgroundPointerDown}
 		/>
 	);
 };
-export default observer(Level);
+
+export default Grid;

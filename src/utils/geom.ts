@@ -1,7 +1,7 @@
-import IPoint from 'src/types/point';
+import type IPoint from '../types/point';
 import { Vector, Box, Polygon } from 'sat';
 
-import { absMin } from 'src/utils/math';
+import { absMin } from './math';
 
 export function snapToGrid(point: IPoint, cellSize: number): IPoint {
 	if (cellSize === 0) return point;

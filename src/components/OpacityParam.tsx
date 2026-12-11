@@ -1,12 +1,11 @@
-import React, { FunctionComponent, ChangeEvent } from 'react';
-import { observer } from 'mobx-react-lite';
+import React, { type ChangeEvent, type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faDroplet } from '@fortawesome/free-solid-svg-icons';
 
-import { useStore } from 'src/hooks/useStore';
-import NumberInput from 'src/components/NumberInput';
-import { IOpacityParams } from 'src/models/OpacityParams';
+import { useEditorDispatch } from '../hooks/useEditorStore';
+import { setEntityOpacity, startUndoGroup, stopUndoGroup } from '../store/levelSlice';
+import NumberInput from './NumberInput';
 
 const OpacityInput = styled(NumberInput)`
 	width: 6ex;
@@ -18,37 +17,37 @@ const Container = styled.div`
 `;
 
 type Props = {
-	params: IOpacityParams,
+	entityId: string;
+	opacity: number;
 };
 
-const ZOrderParam: FunctionComponent<Props> = ({ params }) => {
-	const { undoManager } = useStore();
+const OpacityParam: FunctionComponent<Props> = ({ entityId, opacity }) => {
+	const dispatch = useEditorDispatch();
 
 	const onChange = (newOpacity: number): void => {
-		params.setOpacity(newOpacity);
+		dispatch(setEntityOpacity({ id: entityId, opacity: newOpacity }));
 	};
 
 	function onFocus(): void {
-		undoManager.startGroup();
+		dispatch(startUndoGroup());
 	}
 	function onBlur(): void {
-		undoManager.stopGroup();
+		dispatch(stopUndoGroup());
 	}
 
 	const min = 0;
 	const max = 1;
 	const step = 0.01;
 
-
 	return (
 		<Container>
 			<label>
-				<FontAwesomeIcon icon={faDroplet}/>
+				<FontAwesomeIcon icon={faDroplet} />
 				&#32;
 				opacity:
 				&#32;
 				<OpacityInput
-					value={params.opacity}
+					value={opacity}
 					min={min}
 					max={max}
 					step={step}
@@ -62,7 +61,7 @@ const ZOrderParam: FunctionComponent<Props> = ({ params }) => {
 				min={min}
 				max={max}
 				step={step}
-				value={params.opacity}
+				value={opacity}
 				onChange={(ev: ChangeEvent<HTMLInputElement>) => onChange(ev.target.valueAsNumber)}
 				onFocus={onFocus}
 				onBlur={onBlur}
@@ -71,4 +70,4 @@ const ZOrderParam: FunctionComponent<Props> = ({ params }) => {
 	);
 };
 
-export default observer(ZOrderParam);
+export default OpacityParam;

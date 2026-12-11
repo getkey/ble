@@ -1,21 +1,24 @@
-import React, { FunctionComponent, ChangeEvent } from 'react';
-import { observer } from 'mobx-react-lite';
+import React, { type ChangeEvent, type FunctionComponent } from 'react';
 
-import { IInfiniteParams } from 'src/models/Hoppi';
-import { AmmoType } from 'src/types/entity';
-import { ammoAliases } from 'src/aliases';
+import { ammoAliases } from '../aliases';
+import { useEditorDispatch } from '../hooks/useEditorStore';
+import { setHoppiInfiniteAmmo } from '../store/levelSlice';
+import { AmmoType } from '../types/entity';
 
 type Props = {
-	magazineParams: IInfiniteParams;
-}
+	entityId: string;
+	infiniteAmmo: AmmoType;
+};
 
-const InfiniteMagazineParam: FunctionComponent<Props> = ({ magazineParams }) => {
+const InfiniteMagazineParam: FunctionComponent<Props> = ({ entityId, infiniteAmmo }) => {
+	const dispatch = useEditorDispatch();
+
 	const onInfiniteAmmoChange = (ev: ChangeEvent<HTMLSelectElement>): void => {
-		magazineParams.setInfiniteType(ev.target.value as AmmoType);
+		dispatch(setHoppiInfiniteAmmo({ id: entityId, ammo: ev.target.value as AmmoType }));
 	};
 
 	return (
-		<select value={magazineParams.infiniteAmmo} onChange={onInfiniteAmmoChange}>
+		<select value={infiniteAmmo} onChange={onInfiniteAmmoChange}>
 			{Object.values(AmmoType).filter((ammo) => ammo !== AmmoType.empty).map((ammo) => (
 				<option value={ammo} key={ammo}>{ammoAliases[ammo]}</option>
 			))}
@@ -23,4 +26,4 @@ const InfiniteMagazineParam: FunctionComponent<Props> = ({ magazineParams }) => 
 	);
 };
 
-export default observer(InfiniteMagazineParam);
+export default InfiniteMagazineParam;

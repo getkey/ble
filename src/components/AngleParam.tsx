@@ -1,13 +1,12 @@
-import React, { FunctionComponent, ChangeEvent } from 'react';
+import React, { type ChangeEvent, type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
-import { observer } from 'mobx-react-lite';
 import { DEG_TO_RAD, RAD_TO_DEG } from 'pixi.js';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRulerCombined } from '@fortawesome/free-solid-svg-icons';
 
-import NumberInput from 'src/components/NumberInput';
-import { useStore } from 'src/hooks/useStore';
-import { IAngleParams } from 'src/models/AngleParams';
+import { useEditorDispatch } from '../hooks/useEditorStore';
+import { setEntityAngle, startUndoGroup, stopUndoGroup } from '../store/levelSlice';
+import NumberInput from './NumberInput';
 
 const AngleInput = styled(NumberInput)`
 	width: 6ex;
@@ -19,34 +18,35 @@ const Container = styled.div`
 `;
 
 type Props = {
-	params: IAngleParams,
+	entityId: string;
+	angle: number;
 };
 
-const AngleParam: FunctionComponent<Props> = ({ params }) => {
-	const { undoManager } = useStore();
+const AngleParam: FunctionComponent<Props> = ({ entityId, angle }) => {
+	const dispatch = useEditorDispatch();
 
 	const onChangeAngleSlider = (ev: ChangeEvent<HTMLInputElement>): void => {
-		params.setAngle(ev.target.valueAsNumber * DEG_TO_RAD);
+		dispatch(setEntityAngle({ id: entityId, angle: ev.target.valueAsNumber * DEG_TO_RAD }));
 	};
 
-	const onChangeAngleInput = (angle: number): void => {
-		params.setAngle(angle * DEG_TO_RAD);
+	const onChangeAngleInput = (nextAngle: number): void => {
+		dispatch(setEntityAngle({ id: entityId, angle: nextAngle * DEG_TO_RAD }));
 	};
 
 	function onFocus(): void {
-		undoManager.startGroup();
+		dispatch(startUndoGroup());
 	}
 	function onBlur(): void {
-		undoManager.stopGroup();
+		dispatch(stopUndoGroup());
 	}
 
 	// remove floating point inaccuracies by flooring
-	const angleDegrees = Math.floor(params.angle * RAD_TO_DEG);
+	const angleDegrees = Math.floor(angle * RAD_TO_DEG);
 
 	return (
 		<Container>
 			<label>
-				<FontAwesomeIcon icon={faRulerCombined}/>
+				<FontAwesomeIcon icon={faRulerCombined} />
 				&#32;
 				angle:
 				&#32;
@@ -74,4 +74,4 @@ const AngleParam: FunctionComponent<Props> = ({ params }) => {
 	);
 };
 
-export default observer(AngleParam);
+export default AngleParam;

@@ -1,72 +1,73 @@
-import React, { FunctionComponent, Fragment } from 'react';
-import { Container } from 'react-pixi-fiber';
-import { Point as PixiPoint, InteractionEvent, Rectangle } from 'pixi.js';
-import { observer } from 'mobx-react-lite';
+import React, { Fragment, useMemo, type FunctionComponent } from 'react';
+import { Rectangle, type FederatedPointerEvent } from 'pixi.js';
 
-import Polygon from 'src/components/Polygon';
-import ProgressiveText from 'src/components/ProgressiveText';
-import Point from 'src/components/Point';
-import grabbable from 'src/utils/grabbable';
-import { useStore } from 'src/hooks/useStore';
-
-const GrabbablePolygon = grabbable(Polygon);
-const GrabbablePoint = grabbable(Point);
+import { useEditorSelector } from '../hooks/useEditorStore';
+import type IPoint from '../types/point';
+import Point from './Point';
+import Polygon from './Polygon';
+import ProgressiveText from './ProgressiveText';
+import './pixiExtend';
 
 const emptyArea = new Rectangle(0, 0, 0, 0);
 
 type Props = {
 	fill: number;
 	points: Array<{
-		point: PixiPoint;
+		point: IPoint;
 		isSelected: boolean;
 		id: string;
 	}>;
-	onPolygonPointerDown: (ev: InteractionEvent) => void;
-	onVertexPointerDown: (ev: InteractionEvent, vertexId: string) => void;
+	alpha?: number;
+	onPolygonPointerDown: (ev: FederatedPointerEvent) => void;
+	onVertexPointerDown: (ev: FederatedPointerEvent, vertexId: string) => void;
 	isValid: boolean;
-	[index: string]: unknown;
 };
 
-const ModifiablePolygon: FunctionComponent<Props> = ({ fill, points, onPolygonPointerDown, onVertexPointerDown, isValid, ...props }) => {
-	const { editor } = useStore();
-	const actualPoints = points.map(({ point }) => point);
+const ModifiablePolygon: FunctionComponent<Props> = ({
+	fill,
+	points,
+	alpha = 1,
+	onPolygonPointerDown,
+	onVertexPointerDown,
+	isValid,
+}) => {
+	const scale = useEditorSelector((state) => state.editor.scale);
+	const actualPoints = useMemo(() => points.map(({ point }) => point), [points]);
 
 	return (
-		<Container>
-			<GrabbablePolygon
-				{...props}
+		<pixiContainer>
+			<Polygon
 				showInvalidTexture={!isValid}
 				fill={fill}
+				alpha={alpha}
 				points={actualPoints}
-				interactive
-				pointerdown={onPolygonPointerDown}
+				onPointerDown={onPolygonPointerDown}
 			/>
-			{points.map(({ point: point_, isSelected: isSelected_, id }, i) => (
+			{points.map(({ point, isSelected, id }, i) => (
 				<Fragment key={id}>
-					<GrabbablePoint
+					<Point
 						fill={0x0000ff}
 						stroke={0xffffff}
-						position={point_}
+						position={point}
 						radius={7}
 						strokeWidth={1}
-						scale={1 / editor.scale}
-						interactive
-						pointerdown={(ev): void => onVertexPointerDown(ev, id)}
-						isSelected={isSelected_}
+						scale={1 / scale}
+						onPointerDown={(ev) => onVertexPointerDown(ev, id)}
+						isSelected={isSelected}
 					/>
 					<ProgressiveText
 						text={i + 1}
-						position={point_}
+						position={point}
 						fillColor={0xffffff}
 						anchor={{ x: 0.5, y: 0.5 }}
-						scale={0.5 / editor.scale}
+						scale={0.5 / scale}
 						interactive={false}
 						hitArea={emptyArea}
 					/>
 				</Fragment>
 			))}
-		</Container>
+		</pixiContainer>
 	);
 };
 
-export default observer(ModifiablePolygon);
+export default ModifiablePolygon;

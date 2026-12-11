@@ -1,17 +1,18 @@
-import React, { FunctionComponent, ChangeEvent, Fragment } from 'react';
-import { getSnapshot, applySnapshot } from 'mobx-state-tree';
-import { observer } from 'mobx-react-lite';
+import React, { Fragment, type ChangeEvent, type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
 import { saveAs } from 'file-saver';
-import { validateLevel } from 'src/utils/level';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faSave, faFolderOpen, faPlay, faUpload } from '@fortawesome/free-solid-svg-icons';
+import { faFolderOpen, faPlay, faSave, faUpload } from '@fortawesome/free-solid-svg-icons';
 
-import { useStore } from 'src/hooks/useStore';
-import { toFilename } from 'src/utils/io';
-import { levelPreProcessor } from 'src/utils/snapshot';
-import { buttonCss } from 'src/utils/buttons';
-import { inIframe, postMessage } from 'src/utils/iframe';
+import { useEditorDispatch, useEditorStore } from '../hooks/useEditorStore';
+import { useEditorHost } from '../hooks/useHost';
+import { selectLevel } from '../store/index';
+import { cleanEntities, replaceLevel } from '../store/levelSlice';
+import type { SerializedLevel } from '../types/snapshot';
+import { buttonCss } from '../utils/buttons';
+import { toFilename } from '../utils/io';
+import { validateLevel, withClampedTimings } from '../utils/level';
+import { deserializeLevel, serializeLevel } from '../utils/snapshot';
 
 const FilePicker = styled.label`
 	${buttonCss};
@@ -25,24 +26,30 @@ const Button = styled.button`
 	${buttonCss};
 `;
 
-const DomApp: FunctionComponent = () => {
-	const { level } = useStore();
+const LoadSave: FunctionComponent = () => {
+	const store = useEditorStore();
+	const dispatch = useEditorDispatch();
+	const { onTest: hostOnTest, onUpload: hostOnUpload } = useEditorHost();
+
+	function prepareSnapshot(): SerializedLevel {
+		// don't want invalid entities to end up in the snapshot
+		dispatch(cleanEntities({}));
+		const level = selectLevel(store.getState());
+		return serializeLevel(level);
+	}
 
 	function onSave(): void {
-		// don't want invalid entities to end up in the snapshot
-		level.cleanInvalidEntities();
-
-		const snapshot = getSnapshot(level);
+		const snapshot = prepareSnapshot();
 
 		try {
 			validateLevel(snapshot);
 		} catch (err) {
-			// eslint-disable-next-line no-console
 			alert(`Error: your level contains invalid elements. Come to https://discord.gg/KEb4wSN for help!
 
 ${err instanceof Error ? err.message : JSON.stringify(err)}`);
 		}
 
+		const level = selectLevel(store.getState());
 		const filename = toFilename(level.name, 'json');
 		const snapshotStr = JSON.stringify(snapshot, null, '\t') + '\n';
 
@@ -53,39 +60,31 @@ ${err instanceof Error ? err.message : JSON.stringify(err)}`);
 	function onLoad(ev: ChangeEvent<HTMLInputElement>): void {
 		if (ev.target.files === null || ev.target.files.length < 1) return;
 
+		const file = ev.target.files[0]!;
 		const reader = new FileReader();
 		reader.addEventListener('load', (ev_) => {
 			if (ev_.target === null) return;
 
 			try {
-				const snapshot = JSON.parse(ev_.target.result as string);
-				const actualSnapshot = levelPreProcessor(snapshot);
-				// we have to patch the snapshot here because of this bug https://github.com/mobxjs/mobx-state-tree/issues/1317
-				// @ts-expect-error
-				applySnapshot(level, actualSnapshot);
+				const raw = JSON.parse(ev_.target.result as string) as Record<string, unknown>;
+				const clamped = withClampedTimings(raw);
+				const levelState = deserializeLevel(clamped);
+				dispatch(replaceLevel(levelState));
 			} catch (err) {
-				// eslint-disable-next-line no-console
 				console.error(err);
 				alert('Invalid file');
 			}
 		});
-		reader.readAsText(ev.target.files[0]);
+		reader.readAsText(file);
+		ev.target.value = '';
 	}
 
-	type SendParams = {
-		type: 'loadLevel' | 'uploadLevel'
-	};
-
-	function sendLevelToGame(params: SendParams): void {
-		// don't want invalid entities to end up in the snapshot
-		level.cleanInvalidEntities();
-
-		const snapshot = getSnapshot(level);
+	function sendLevelToHost(handler: (level: SerializedLevel) => void): void {
+		const snapshot = prepareSnapshot();
 
 		try {
 			validateLevel(snapshot);
 		} catch (err) {
-			// eslint-disable-next-line no-console
 			console.error(err);
 			alert(`Error: your level contains invalid elements. Come to https://discord.gg/KEb4wSN for help!
 
@@ -93,46 +92,32 @@ ${err instanceof Error ? err.message : JSON.stringify(err)}`);
 			return;
 		}
 
-		postMessage({
-			...params,
-			level: snapshot,
-		});
-	}
-
-	function onTest(): void {
-		sendLevelToGame({
-			type: 'loadLevel',
-		});
-	}
-
-	function onUpload(): void {
-		sendLevelToGame({
-			type: 'uploadLevel',
-		});
+		handler(snapshot);
 	}
 
 	return (
 		<Fragment>
-			{inIframe && (
-				<Fragment>
-					<Button onClick={onTest}>
-						<FontAwesomeIcon icon={faPlay}/>
-						&#32;
-						Test
-					</Button>
-					<Button onClick={onUpload}>
-						<FontAwesomeIcon icon={faUpload}/>
-						&#32;
-						Upload
-					</Button>
-				</Fragment>
+			{hostOnTest && (
+				<Button onClick={() => sendLevelToHost(hostOnTest)}>
+					<FontAwesomeIcon icon={faPlay} />
+					&#32;
+					Test
+				</Button>
+			)}
+			{hostOnUpload && (
+				<Button onClick={() => sendLevelToHost(hostOnUpload)}>
+					<FontAwesomeIcon icon={faUpload} />
+					&#32;
+					Upload
+				</Button>
 			)}
 			<FilePicker>
-				<FontAwesomeIcon icon={faFolderOpen}/>
+				<FontAwesomeIcon icon={faFolderOpen} />
 				&#32;
-				Import<input accept="application/json" type="file" onChange={onLoad}/></FilePicker>
+				Import<input accept="application/json" type="file" onChange={onLoad} />
+			</FilePicker>
 			<Button onClick={onSave}>
-				<FontAwesomeIcon icon={faSave}/>
+				<FontAwesomeIcon icon={faSave} />
 				&#32;
 				Export
 			</Button>
@@ -140,4 +125,4 @@ ${err instanceof Error ? err.message : JSON.stringify(err)}`);
 	);
 };
 
-export default observer(DomApp);
+export default LoadSave;

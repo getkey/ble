@@ -1,13 +1,13 @@
-import React, { FunctionComponent, Fragment, ChangeEvent } from 'react';
-import { observer } from 'mobx-react-lite';
+import React, { Fragment, type ChangeEvent, type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLayerGroup } from '@fortawesome/free-solid-svg-icons';
 
-import { useStore } from 'src/hooks/useStore';
-import { IEntity } from 'src/models/Entity';
-import Hoppi from 'src/models/Hoppi';
-import NumberInput from 'src/components/NumberInput';
+import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
+import { selectLevel } from '../store/index';
+import { reorderEntity, startUndoGroup, stopUndoGroup } from '../store/levelSlice';
+import type { EditorEntity } from '../store/types';
+import NumberInput from './NumberInput';
 
 const OrderInput = styled(NumberInput)`
 	width: 6ex;
@@ -23,26 +23,27 @@ const Container = styled.div`
 `;
 
 type Props = {
-	entity: IEntity,
+	entity: EditorEntity;
 };
 
 const ZOrderParam: FunctionComponent<Props> = ({ entity }) => {
-	const { level, undoManager } = useStore();
+	const entities = useEditorSelector((state) => selectLevel(state).entities);
+	const dispatch = useEditorDispatch();
 
-	const position = level.getEntityPosition(entity);
+	const position = entities.findIndex((e) => e.id === entity.id);
 
 	const onChange = (newPosition: number): void => {
-		level.move(entity, newPosition - 1);
+		dispatch(reorderEntity({ id: entity.id, position: newPosition - 1 }));
 	};
 	const onChangeSlider = (ev: ChangeEvent<HTMLInputElement>): void => {
-		level.move(entity, ev.target.valueAsNumber - 1);
+		dispatch(reorderEntity({ id: entity.id, position: ev.target.valueAsNumber - 1 }));
 	};
 
 	function onFocus(): void {
-		undoManager.startGroup();
+		dispatch(startUndoGroup());
 	}
 	function onBlur(): void {
-		undoManager.stopGroup();
+		dispatch(stopUndoGroup());
 	}
 
 	const posDisplay = position + 1;
@@ -50,14 +51,14 @@ const ZOrderParam: FunctionComponent<Props> = ({ entity }) => {
 		<Fragment>
 			<Container>
 				<label>
-					<FontAwesomeIcon icon={faLayerGroup}/>
+					<FontAwesomeIcon icon={faLayerGroup} />
 					&#32;
 					z-order:
 					&#32;
 					<OrderInput
 						value={posDisplay}
 						min={1}
-						max={level.entities.length}
+						max={entities.length}
 						step={1}
 						onChange={onChange}
 						onFocus={onFocus}
@@ -67,7 +68,7 @@ const ZOrderParam: FunctionComponent<Props> = ({ entity }) => {
 				<input
 					type="range"
 					min="1"
-					max={level.entities.length}
+					max={entities.length}
 					step="1"
 					value={posDisplay}
 					onChange={onChangeSlider}
@@ -75,11 +76,11 @@ const ZOrderParam: FunctionComponent<Props> = ({ entity }) => {
 					onBlur={onBlur}
 				/>
 			</Container>
-			{Hoppi.is(entity) && (
+			{entity.kind === 'hoppi' && (
 				<Tip>Tip: the hoppi with the smallest z-order holds the camera</Tip>
 			)}
 		</Fragment>
 	);
 };
 
-export default observer(ZOrderParam);
+export default ZOrderParam;

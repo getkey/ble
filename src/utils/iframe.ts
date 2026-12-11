@@ -1,4 +1,10 @@
-export const inIframe = window.parent.location !== window.location;
+export const inIframe = (() => {
+	try {
+		return window.self !== window.top;
+	} catch {
+		return true;
+	}
+})();
 
 type EditorMessage = {
 	type: string;

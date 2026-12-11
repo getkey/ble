@@ -1,16 +1,34 @@
-import { encode, decode } from '@msgpack/msgpack';
-// workaround https://github.com/LZMA-JS/LZMA-JS/issues/35#issuecomment-589223628
-import { LZMA_WORKER } from 'lzma/src/lzma_worker.js';
-import { toByteArray, fromByteArray } from 'base64-js';
-import { validatePrefab } from 'src/utils/level';
+import { decode, encode } from '@msgpack/msgpack';
+import { fromByteArray, toByteArray } from 'base64-js';
+import lzmaWorkerRaw from 'lzma/src/lzma_worker-min.js?raw';
 
-import { SerializedEntity } from 'src/types/snapshot';
+import type { SerializedEntity } from '../types/snapshot';
+import { validatePrefab } from './level';
+
+type LzmaWorker = {
+	compress: (data: Uint8Array, mode: number, cb: (bytes: null | Array<number>, error?: Error) => void) => void;
+	decompress: (data: Uint8Array, cb: (bytes: null | Array<number>, error?: Error) => void) => void;
+};
+
+let cachedLzma: LzmaWorker | undefined;
+
+function getLzma(): LzmaWorker {
+	if (!cachedLzma) {
+		const scope: { LZMA_WORKER?: LzmaWorker } = {};
+		new Function(lzmaWorkerRaw).call(scope);
+		if (!scope.LZMA_WORKER) {
+			throw new Error('Failed to initialize LZMA worker');
+		}
+		cachedLzma = scope.LZMA_WORKER;
+	}
+	return cachedLzma;
+}
 
 export function serializePrefab(entities: Array<SerializedEntity>): Promise<string> {
 	const packed = encode(entities);
 
 	return new Promise((resolve, reject) => {
-		LZMA_WORKER.compress(packed, 1, (bytes: null | Array<number>, error?: Error) => {
+		getLzma().compress(packed, 1, (bytes: null | Array<number>, error?: Error) => {
 			if (error || bytes === null) {
 				reject(error);
 				return;
@@ -29,12 +47,10 @@ export function deserializePrefab(prefab: string): Promise<Array<SerializedEntit
 			reject(new Error('No match detected'));
 			return;
 		}
-		const b64 = matches[1];
-
-
+		const b64 = matches[1]!;
 		const byteArray = toByteArray(b64);
 
-		LZMA_WORKER.decompress(byteArray, (bytes: null | Array<number>, error?: Error) => {
+		getLzma().decompress(byteArray, (bytes: null | Array<number>, error?: Error) => {
 			if (error || bytes === null) {
 				reject(error);
 				return;
@@ -49,7 +65,6 @@ export function deserializePrefab(prefab: string): Promise<Array<SerializedEntit
 				return;
 			}
 
-			// TODO; check if this is a proper entity
 			resolve(deserialized as Array<SerializedEntity>);
 		});
 	});

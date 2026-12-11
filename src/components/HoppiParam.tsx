@@ -1,12 +1,14 @@
-import React, { FunctionComponent, ChangeEvent } from 'react';
-import { observer } from 'mobx-react-lite';
+import React, { type ChangeEvent, type FunctionComponent } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBomb } from '@fortawesome/free-solid-svg-icons';
 import styled from '@emotion/styled';
 
-import { InfiniteParams, FiniteParams, IHoppi } from 'src/models/Hoppi';
-import FiniteMagazineParam from 'src/components/FiniteMagazineParam';
-import InfiniteMagazineParam from 'src/components/InfiniteMagazineParam';
+import { useEditorDispatch } from '../hooks/useEditorStore';
+import { isFiniteHoppiParams, isInfiniteHoppiParams } from '../store/geometry';
+import { setHoppiMode } from '../store/levelSlice';
+import type { HoppiEntity } from '../store/types';
+import FiniteMagazineParam from './FiniteMagazineParam';
+import InfiniteMagazineParam from './InfiniteMagazineParam';
 
 const Container = styled.div`
 	display: flex;
@@ -14,34 +16,34 @@ const Container = styled.div`
 `;
 
 type Props = {
-	hoppi: IHoppi,
+	hoppi: HoppiEntity;
 };
 
 const HoppiParam: FunctionComponent<Props> = ({ hoppi }) => {
+	const dispatch = useEditorDispatch();
+	const mode = isInfiniteHoppiParams(hoppi.params) ? 'infinite' : 'finite';
+
 	const onChangeHoppiType = (ev: ChangeEvent<HTMLSelectElement>): void => {
-		if (ev.target.value === 'infinite') {
-			hoppi.makeInfinite();
-		}
-		if (ev.target.value === 'finite') {
-			hoppi.makeFinite();
+		if (ev.target.value === 'infinite' || ev.target.value === 'finite') {
+			dispatch(setHoppiMode({ id: hoppi.id, mode: ev.target.value }));
 		}
 	};
 
 	return (
 		<Container>
-			<FontAwesomeIcon icon={faBomb}/>
-			<select value={hoppi.entityType} onChange={onChangeHoppiType}>
+			<FontAwesomeIcon icon={faBomb} />
+			<select value={mode} onChange={onChangeHoppiType}>
 				<option value="infinite">Infinite</option>
 				<option value="finite">Finite</option>
 			</select>
-			{InfiniteParams.is(hoppi.params) && (
-				<InfiniteMagazineParam magazineParams={hoppi.params}/>
+			{isInfiniteHoppiParams(hoppi.params) && (
+				<InfiniteMagazineParam entityId={hoppi.id} infiniteAmmo={hoppi.params.infiniteAmmo} />
 			)}
-			{FiniteParams.is(hoppi.params) && (
-				<FiniteMagazineParam magazineParams={hoppi.params}/>
+			{isFiniteHoppiParams(hoppi.params) && (
+				<FiniteMagazineParam entityId={hoppi.id} magazine={hoppi.params.magazine} />
 			)}
 		</Container>
 	);
 };
 
-export default observer(HoppiParam);
+export default HoppiParam;

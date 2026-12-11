@@ -15,7 +15,7 @@ const fakeStorage = new (class FakeStorage{
 		this.storage = {};
 	}
 	getItem(key: string): string | null {
-		return this.storage.hasOwnProperty(key) ? this.storage[key] : null; // eslint-disable-line no-prototype-builtins
+		return Object.prototype.hasOwnProperty.call(this.storage, key) ? (this.storage[key] ?? null) : null;
 	}
 	setItem(key: string, value: string): void {
 		this.storage[key] = value;

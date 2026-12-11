@@ -1,28 +1,24 @@
 import { css } from '@emotion/react';
 import { color } from 'd3-color';
-import { utils } from 'pixi.js';
 
-import { darkSlateGray, primaryColor, selectColor } from 'src/config';
+import { darkSlateGray, primaryColor, selectColor } from '../config';
+import { hexToString } from './color';
 
-const accentColorStr = utils.hex2string(selectColor);
+const accentColorStr = hexToString(selectColor);
 
-// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-const accentColorShadow = color(utils.hex2string(selectColor))!;
+const accentColorShadow = color(hexToString(selectColor))!;
 accentColorShadow.opacity = 0.8;
 const accentColorShadowStr = accentColorShadow.formatRgb();
 
-const darkSlateGrayStr = utils.hex2string(darkSlateGray);
+const darkSlateGrayStr = hexToString(darkSlateGray);
 
-// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-const primaryColorShadow = color(utils.hex2string(primaryColor))!;
+const primaryColorShadow = color(hexToString(primaryColor))!;
 primaryColorShadow.opacity = 0.3;
 const primaryColorShadowStr = primaryColorShadow.formatRgb();
 
-// has to be darkenend to look good against a clear background
-// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-const primaryColorDarkStr = color(utils.hex2string(primaryColor))!.darker(0.75).formatRgb();
-// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-const primaryColorDarkerStr = color(utils.hex2string(primaryColor))!.darker(2).formatRgb();
+// has to be darkened to look good against a clear background
+const primaryColorDarkStr = color(hexToString(primaryColor))!.darker(0.75).formatRgb();
+const primaryColorDarkerStr = color(hexToString(primaryColor))!.darker(2).formatRgb();
 
 export const activeButtonCss = css`
 	background-color: ${primaryColorDarkStr};
@@ -38,7 +34,7 @@ export const buttonCss = css`
 	background-color: transparent;
 	border-radius: 4px;
 	cursor: pointer;
-    transition: background-color 0.1s, color 0.1s, transform 0.05s;
+	transition: background-color 0.1s, color 0.1s, transform 0.05s;
 	font-family: sans;
 	box-shadow: 0 0 5px ${primaryColorShadowStr}, inset 0 0 5px ${primaryColorShadowStr};
 
@@ -58,9 +54,7 @@ export const buttonCss = css`
 `;
 
 export const primaryButtonCss = css`
-	${buttonCss}
-	background-color: ${accentColorStr};
 	border-color: ${accentColorStr};
-	color: white;
-	box-shadow: 0 0 5px ${accentColorShadowStr};
+	color: ${accentColorStr};
+	box-shadow: 0 0 5px ${accentColorShadowStr}, inset 0 0 5px ${accentColorShadowStr};
 `;

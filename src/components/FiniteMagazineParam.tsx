@@ -1,18 +1,23 @@
-import React, { FunctionComponent, ChangeEvent } from 'react';
-import { observer } from 'mobx-react-lite';
+import React, { type ChangeEvent, type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
 
-import { IFiniteParams } from 'src/models/Hoppi';
+import { useEditorDispatch } from '../hooks/useEditorStore';
+import { magazineToString } from '../store/geometry';
+import { setHoppiMagazineString } from '../store/levelSlice';
+import type { AmmoType } from '../types/entity';
 
 const Input = styled.input`
 	width: 10ex;
 `;
 
 type Props = {
-	magazineParams: IFiniteParams;
-}
+	entityId: string;
+	magazine: AmmoType[];
+};
 
-const FiniteMagazineParam: FunctionComponent<Props> = ({ magazineParams }) => {
+const FiniteMagazineParam: FunctionComponent<Props> = ({ entityId, magazine }) => {
+	const dispatch = useEditorDispatch();
+
 	const onChangeMagazine = (ev: ChangeEvent<HTMLInputElement>): void => {
 		// we must cancel the potential previous invalid state
 		// https://developer.mozilla.org/en-US/docs/Web/API/HTMLObjectElement/setCustomValidity
@@ -21,7 +26,7 @@ const FiniteMagazineParam: FunctionComponent<Props> = ({ magazineParams }) => {
 		const valid = ev.target.checkValidity();
 
 		if (valid) {
-			magazineParams.setFromStringFormat(ev.target.value);
+			dispatch(setHoppiMagazineString({ id: entityId, str: ev.target.value }));
 		} else {
 			ev.target.setCustomValidity('Must be a string of \'g\' for Grenades, \'b\' for Bombs and \'e\' for Empty slots.');
 			ev.target.reportValidity();
@@ -29,8 +34,8 @@ const FiniteMagazineParam: FunctionComponent<Props> = ({ magazineParams }) => {
 	};
 
 	return (
-		<Input type="text" pattern="^[bBgGeE]*$" value={magazineParams.stringFormat} onChange={onChangeMagazine}/>
+		<Input type="text" pattern="^[bBgGeE]*$" value={magazineToString(magazine)} onChange={onChangeMagazine} />
 	);
 };
 
-export default observer(FiniteMagazineParam);
+export default FiniteMagazineParam;

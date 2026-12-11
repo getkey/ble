@@ -1,3 +1,3 @@
-export function isShortcut(ev: KeyboardEvent | MouseEvent): boolean {
-	return navigator.platform.startsWith('Mac') ? ev.metaKey : ev.ctrlKey;
+export function isShortcut(ev: { metaKey?: boolean; ctrlKey?: boolean }): boolean {
+	return navigator.platform.startsWith('Mac') ? Boolean(ev.metaKey) : Boolean(ev.ctrlKey);
 }

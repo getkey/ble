@@ -1,13 +1,12 @@
-import React, { FunctionComponent, Fragment } from 'react';
+import React, { Fragment, type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
-import { observer } from 'mobx-react-lite';
 import { ToastContainer, Zoom } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
-import ParamsBox from 'src/components/ParamsBox';
-import ZoomButtons from 'src/components/ZoomButtons';
-import MenuBar from 'src/components/MenuBar';
-import ToolBar from 'src/components/ToolBar';
+import MenuBar from './MenuBar';
+import ParamsBox from './ParamsBox';
+import ToolBar from './ToolBar';
+import ZoomButtons from './ZoomButtons';
 
 const TopStuff = styled.div`
 	position: relative;
@@ -20,11 +19,11 @@ const DomApp: FunctionComponent = () => {
 	return (
 		<Fragment>
 			<TopStuff>
-				<MenuBar/>
-				<ToolBar/>
-				<ParamsBox/>
+				<MenuBar />
+				<ToolBar />
+				<ParamsBox />
 			</TopStuff>
-			<ZoomButtons/>
+			<ZoomButtons />
 			<ToastContainer
 				position="bottom-left"
 				transition={Zoom} // less distracting
@@ -33,4 +32,4 @@ const DomApp: FunctionComponent = () => {
 	);
 };
 
-export default observer(DomApp);
+export default DomApp;

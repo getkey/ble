@@ -1,38 +1,54 @@
-import React from 'react';
-import { settings } from 'pixi.js';
+import React, { StrictMode, useEffect, useState, type FunctionComponent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { init as sentryInit, ErrorBoundary } from '@sentry/react';
-import { Integrations } from '@sentry/tracing';
 
-import 'src/global.css';
-import Root from 'src/components/Root';
+import './standalone.css';
+import { Editor } from './components/Root';
+import { inIframe, postMessage } from './utils/iframe';
 
-if (/Firefox/i.test(window.navigator.userAgent) && /Linux/i.test(window.navigator.userAgent)) {
-	// mesa drivers are limited to 16 https://github.com/pixijs/pixi.js/issues/4478
-	// unfortunately it's not always mesa on Linux but at least we're sure
-	// and for some reason there is no issue on Chrome...
-	settings.SPRITE_MAX_TEXTURES = Math.min(settings.SPRITE_MAX_TEXTURES, 16);
-}
+const StandaloneApp: FunctionComponent = () => {
+	const [initialLevel, setInitialLevel] = useState<Record<string, unknown> | undefined>();
+	const [initialLevelKey, setInitialLevelKey] = useState<string | undefined>();
 
-// eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+	useEffect(() => {
+		const urlParams = new URLSearchParams(window.location.search);
+		const levelId = urlParams.get('levelId');
+		if (!levelId) return;
+
+		let active = true;
+		fetch(`https://assets.bombhopper.io/levels/${encodeURIComponent(levelId)}.json`)
+			.then((res) => {
+				if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				return res.json() as Promise<Record<string, unknown>>;
+			})
+			.then((level) => {
+				if (active) {
+					setInitialLevel(level);
+					setInitialLevelKey(levelId);
+				}
+			})
+			.catch((err: unknown) => {
+				console.error('Failed to load level from levelId query param', err);
+			});
+
+		return () => {
+			active = false;
+		};
+	}, []);
+
+	return (
+		<Editor
+			initialLevel={initialLevel}
+			initialLevelKey={initialLevelKey}
+			onHome={inIframe ? () => postMessage({ type: 'home' }) : undefined}
+			onTest={inIframe ? (level) => postMessage({ type: 'loadLevel', level }) : undefined}
+			onUpload={inIframe ? (level) => postMessage({ type: 'uploadLevel', level }) : undefined}
+		/>
+	);
+};
+
 const root = createRoot(document.getElementById('app-container')!);
-
-if (process.env.SENTRY_DSN) {
-	sentryInit({
-		dsn: process.env.SENTRY_DSN,
-		integrations: [
-			new Integrations.BrowserTracing(),
-		],
-		tracesSampleRate: 0.5,
-	});
-
-	root.render(
-		<ErrorBoundary showDialog>
-			<Root/>
-		</ErrorBoundary>
-	);
-} else {
-	root.render(
-		<Root/>
-	);
-}
+root.render(
+	<StrictMode>
+		<StandaloneApp />
+	</StrictMode>,
+);

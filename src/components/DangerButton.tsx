@@ -1,7 +1,7 @@
-import React, { FunctionComponent, MouseEvent, ReactNode } from 'react';
+import React, { type FunctionComponent, type MouseEvent, type ReactNode } from 'react';
 import styled from '@emotion/styled';
 
-import { buttonCss } from 'src/utils/buttons';
+import { buttonCss } from '../utils/buttons';
 
 const Button = styled.button`
 	${buttonCss}
@@ -25,12 +25,11 @@ type Props = {
 const DangerButton: FunctionComponent<Props> = ({ onClick, ...props }) => {
 	function clickHandler(ev: MouseEvent): void {
 		if (onClick === undefined) return;
-
 		onClick(ev);
 	}
 
 	return (
-		<Button {...props} onClick={onClick ? clickHandler : undefined}/>
+		<Button {...props} onClick={onClick ? clickHandler : undefined} />
 	);
 };
 

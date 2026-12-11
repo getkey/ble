@@ -1,3 +1,4 @@
+import { describe, expect, test } from 'vitest';
 import { Box, Vector } from 'sat';
 
 import { pointSegmentDistanceSquared, pointsAligned, snapToGrid, snapBoxToGrid } from './geom';

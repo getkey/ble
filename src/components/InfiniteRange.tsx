@@ -1,18 +1,17 @@
-import React, { FunctionComponent, ChangeEvent, FocusEvent, PointerEvent, useState } from 'react';
+import React, { useState, type ChangeEvent, type FocusEvent, type FunctionComponent, type PointerEvent } from 'react';
 
 type Props = {
 	value: number;
 	onChange?: (value: number) => void;
 	onBlur?: (ev: FocusEvent<HTMLInputElement>) => void;
-	onPointerUp?: (ev: PointerEvent<HashAlgorithmIdentifier>) => void;
+	onPointerUp?: (ev: PointerEvent<HTMLInputElement>) => void;
 	min?: number;
 	maxClamp?: number;
 	step?: number;
 	[index: string]: unknown;
 };
 
-// this is a number input that can temporarily contain invalid values such as '' or '12enoen'
-const NumberInput: FunctionComponent<Props> = ({ value, onChange, onBlur, onPointerUp, min = 0, step, ...props }) => {
+const InfiniteRange: FunctionComponent<Props> = ({ value, onChange, onBlur, onPointerUp, min = 0, step, ...props }) => {
 	const maxClamp = Math.max(min, props.maxClamp ?? 100);
 	const [max, setMax] = useState(maxClamp);
 
@@ -55,6 +54,7 @@ const NumberInput: FunctionComponent<Props> = ({ value, onChange, onBlur, onPoin
 			value={value}
 			min={min}
 			max={max}
+			step={step}
 			onChange={onInnerChange}
 			onBlur={onInnerBlur}
 			onPointerUpCapture={onInnerPointerUp}
@@ -62,4 +62,4 @@ const NumberInput: FunctionComponent<Props> = ({ value, onChange, onBlur, onPoin
 	);
 };
 
-export default NumberInput;
+export default InfiniteRange;

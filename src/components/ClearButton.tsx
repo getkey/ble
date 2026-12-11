@@ -1,30 +1,30 @@
-import React, { FunctionComponent } from 'react';
-import { observer } from 'mobx-react-lite';
+import React, { type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSoap } from '@fortawesome/free-solid-svg-icons';
 
-import { useStore } from 'src/hooks/useStore';
-import { buttonCss } from 'src/utils/buttons';
+import { useEditorDispatch } from '../hooks/useEditorStore';
+import { clearLevel } from '../store/levelSlice';
+import { buttonCss } from '../utils/buttons';
 
 const Button = styled.button`
 	${buttonCss}
 `;
 
 const ClearButton: FunctionComponent = () => {
-	const store = useStore();
+	const dispatch = useEditorDispatch();
 
 	function onClear(): void {
-		store.clear();
+		dispatch(clearLevel());
 	}
 
 	return (
 		<Button onClick={onClear}>
-			<FontAwesomeIcon icon={faSoap}/>
+			<FontAwesomeIcon icon={faSoap} />
 			&#32;
 			Clear
 		</Button>
 	);
 };
 
-export default observer(ClearButton);
+export default ClearButton;

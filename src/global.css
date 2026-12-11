@@ -1,16 +1,30 @@
-html, body {
+.ble-editor {
+	position: relative;
+	width: 100%;
 	height: 100%;
-}
-body {
-	margin: 0;
-	overflow: hidden;
 	display: flex;
 	flex-direction: column;
+	overflow: hidden;
+	color-scheme: light;
+	color: #000;
+	font-family: sans-serif;
 }
-#pixi-container {
+
+.ble-ui {
+	z-index: 1;
+	flex-shrink: 0;
+}
+
+.ble-canvas {
+	flex: 1 1 auto;
+	min-height: 0;
+	position: relative;
+	overflow: hidden;
+}
+
+.ble-canvas canvas {
+	display: block;
+	width: 100%;
 	height: 100%;
-	position: relative; /* so the canvas can be absolutely positionned */
-}
-#app-container {
-	z-index: 1; /* The react app appears before pixi in the html so the mode bar goes above. But all the absolute elements should be on top of pixi by default */
+	outline: none;
 }

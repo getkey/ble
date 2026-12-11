@@ -1,27 +1,23 @@
-import React, { FunctionComponent } from 'react';
+import React, { type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faHome } from '@fortawesome/free-solid-svg-icons';
-import { inIframe, postMessage } from 'src/utils/iframe';
 
-import { buttonCss } from 'src/utils/buttons';
+import { useEditorHost } from '../hooks/useHost';
+import { buttonCss } from '../utils/buttons';
 
 const Button = styled.button`
 	${buttonCss}
 `;
 
 const HomeButton: FunctionComponent = () => {
-	function onClick(): void {
-		postMessage({
-			type: 'home',
-		});
-	}
+	const { onHome } = useEditorHost();
 
-	if (!inIframe) return null;
+	if (!onHome) return null;
 
 	return (
-		<Button onClick={onClick}>
-			<FontAwesomeIcon icon={faHome}/>
+		<Button onClick={onHome}>
+			<FontAwesomeIcon icon={faHome} />
 			&#32;
 			Home
 		</Button>

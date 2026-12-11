@@ -1,4 +1,4 @@
-import { AmmoType, AddType, BlockType } from 'src/types/entity';
+import { AmmoType, AddType, BlockType } from './types/entity';
 
 export const addTypeAliases = {
 	[AddType.normalBlock]: 'Normal polygon',

@@ -1,12 +1,12 @@
-import React, { FunctionComponent } from 'react';
-import { observer } from 'mobx-react-lite';
+import React, { type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircle } from '@fortawesome/free-regular-svg-icons';
 
-import NumberInput from 'src/components/NumberInput';
-import InfiniteRange from 'src/components/InfiniteRange';
-import { IRadiusParams } from 'src/models/RadiusParams';
+import { useEditorDispatch } from '../hooks/useEditorStore';
+import { setEntityRadius, startUndoGroup, stopUndoGroup } from '../store/levelSlice';
+import InfiniteRange from './InfiniteRange';
+import NumberInput from './NumberInput';
 
 const RadiusInput = styled(NumberInput)`
 	width: 8ex;
@@ -18,36 +18,50 @@ const Container = styled.div`
 `;
 
 type Props = {
-	params: IRadiusParams,
+	entityId: string;
+	radius: number;
 };
 
-const RadiusParam: FunctionComponent<Props> = ({ params }) => {
-	const onChangeRadius = (radius: number): void => {
-		params.setRadius(radius);
+const RadiusParam: FunctionComponent<Props> = ({ entityId, radius }) => {
+	const dispatch = useEditorDispatch();
+
+	const onChangeRadius = (nextRadius: number): void => {
+		dispatch(setEntityRadius({ id: entityId, radius: nextRadius }));
 	};
+
+	function onFocus(): void {
+		dispatch(startUndoGroup());
+	}
+	function onBlur(): void {
+		dispatch(stopUndoGroup());
+	}
 
 	return (
 		<Container>
 			<label>
-				<FontAwesomeIcon icon={faCircle}/>
+				<FontAwesomeIcon icon={faCircle} />
 				&#32;
 				radius:
 				&#32;
 				<RadiusInput
 					min={1}
 					step={1}
-					value={params.radius}
+					value={radius}
 					onChange={onChangeRadius}
+					onFocus={onFocus}
+					onBlur={onBlur}
 				/>
 			</label>
 			<InfiniteRange
-				value={params.radius}
+				value={radius}
 				min={1}
 				step={1}
 				onChange={onChangeRadius}
+				onFocus={onFocus}
+				onBlur={onBlur}
 			/>
 		</Container>
 	);
 };
 
-export default observer(RadiusParam);
+export default RadiusParam;

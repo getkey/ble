@@ -1,12 +1,12 @@
-import React, { FunctionComponent, Fragment, useState, useEffect, ChangeEvent } from 'react';
+import React, { Fragment, useEffect, useState, type ChangeEvent, type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
-import { observer } from 'mobx-react-lite';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faShapes } from '@fortawesome/free-solid-svg-icons';
 
-import { useStore } from 'src/hooks/useStore';
-import { AddType, blockAddTypes, ballAddTypes, miscAddTypes } from 'src/types/entity';
-import { addTypeAliases } from 'src/aliases';
+import { addTypeAliases } from '../aliases';
+import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
+import { setAddType } from '../store/editorSlice';
+import { AddType, ballAddTypes, blockAddTypes, miscAddTypes } from '../types/entity';
 
 type Props = {
 	selected: boolean;
@@ -39,7 +39,8 @@ const AddTypeCategory = styled.div`
 
 const AddButton: FunctionComponent<Props> = ({ selected }) => {
 	const [showDropdown, setShowDropdown] = useState(selected);
-	const { editor } = useStore();
+	const currentAddType = useEditorSelector((state) => state.editor.addType);
+	const dispatch = useEditorDispatch();
 
 	useEffect(() => {
 		setShowDropdown(selected);
@@ -49,10 +50,10 @@ const AddButton: FunctionComponent<Props> = ({ selected }) => {
 		if (!Object.values(AddType).some((allowedType) => allowedType === ev.target.value)) {
 			throw new TypeError('Incorrect entity type');
 		}
-		const addType: AddType = ev.target.value as AddType;
+		const addType = ev.target.value as AddType;
 
 		setShowDropdown(false);
-		editor.setAddType(addType);
+		dispatch(setAddType(addType));
 	}
 
 	function toggleDropdown(): void {
@@ -61,7 +62,7 @@ const AddButton: FunctionComponent<Props> = ({ selected }) => {
 
 	return (
 		<Fragment>
-			<FontAwesomeIcon icon={faShapes} onClick={toggleDropdown}/>
+			<FontAwesomeIcon icon={faShapes} onClick={toggleDropdown} />
 			{showDropdown && (
 				<ButtonContainer>
 					{[miscAddTypes, blockAddTypes, ballAddTypes].map((addTypes, i) => (
@@ -71,7 +72,7 @@ const AddButton: FunctionComponent<Props> = ({ selected }) => {
 									<input
 										type="radio"
 										onChange={setBlockType}
-										checked={type === editor.addType}
+										checked={type === currentAddType}
 										value={type}
 									/>
 									{addTypeAliases[type]}
@@ -85,4 +86,4 @@ const AddButton: FunctionComponent<Props> = ({ selected }) => {
 	);
 };
 
-export default observer(AddButton);
+export default AddButton;

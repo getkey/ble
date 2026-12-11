@@ -1,3 +1,4 @@
+import { expect, test } from 'vitest';
 import { absMax, absMin } from './math';
 
 test('absMax', () => {

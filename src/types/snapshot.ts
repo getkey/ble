@@ -1,27 +1,44 @@
-import IPoint from 'src/types/point';
+import type IPoint from './point';
+import type { AmmoType, BlockType } from './entity';
 
-type BlockEntity = {
-	type: 'normal' | 'ice' | 'breakable' | 'deadly' | 'bouncy';
+export type Align = 'left' | 'right' | 'center' | 'justify';
+
+export type SerializedBlockEntity = {
+	type: BlockType | `${BlockType}`;
 	params: {
 		vertices: Array<IPoint>;
 		isStatic?: boolean;
 	};
-}
+};
 
-type Door = {
+export type SerializedBallEntity = {
+	type: BlockType | `${BlockType}`;
+	params: {
+		x: number;
+		y: number;
+		radius: number;
+		isStatic?: boolean;
+	};
+};
+
+export type SerializedDoorEntity = {
 	type: 'endpoint';
 	params: {
 		x: number;
 		y: number;
+		angle?: number;
 		isStatic?: boolean;
 		rightFacing?: boolean;
+		destination?: string;
 	};
 };
-type Text = {
+
+export type SerializedTextEntity = {
 	type: 'text';
 	params: {
 		x: number;
 		y: number;
+		angle?: number;
 		anchor: {
 			x: number;
 			y: number;
@@ -30,33 +47,46 @@ type Text = {
 			en: string;
 			[index: string]: string;
 		};
+		align?: Align;
+		fontSize?: number;
+		fillColor?: number;
+		opacity?: number;
 	};
 };
 
-type Hoppi = {
+export type SerializedHoppiEntity = {
 	type: 'player';
-	params: {
+	params: ({
 		x: number;
 		y: number;
 		angle?: number;
-		infiniteAmmo: 'bullet' | 'grenade';
+		isStatic?: boolean;
+		infiniteAmmo: AmmoType | `${AmmoType}`;
 	} | {
 		x: number;
 		y: number;
 		angle?: number;
-		magazine: Array<'bullet' | 'grenade'>;
-	};
+		isStatic?: boolean;
+		magazine: Array<AmmoType | `${AmmoType}`>;
+	});
 };
 
-type Paint = {
+export type SerializedPaintEntity = {
 	type: 'paint';
 	params: {
 		fillColor: number;
+		opacity?: number;
 		vertices: Array<IPoint>;
 	};
 };
 
-export type SerializedEntity = BlockEntity | Door | Hoppi | Text | Paint;
+export type SerializedEntity =
+	| SerializedBlockEntity
+	| SerializedBallEntity
+	| SerializedDoorEntity
+	| SerializedHoppiEntity
+	| SerializedTextEntity
+	| SerializedPaintEntity;
 
 export type SerializedLevel = {
 	formatVersion: number;

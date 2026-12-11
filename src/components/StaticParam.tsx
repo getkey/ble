@@ -1,29 +1,31 @@
-import React, { FunctionComponent, ChangeEvent } from 'react';
-import { observer } from 'mobx-react-lite';
+import React, { type ChangeEvent, type FunctionComponent } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faThumbtack } from '@fortawesome/free-solid-svg-icons';
 
-import { IStaticParams } from 'src/models/StaticParams';
-
+import { useEditorDispatch } from '../hooks/useEditorStore';
+import { setEntityStatic } from '../store/levelSlice';
 
 type Props = {
-	params: IStaticParams,
+	entityId: string;
+	isStatic: boolean;
 };
 
-const StaticParam: FunctionComponent<Props> = ({ params }) => {
+const StaticParam: FunctionComponent<Props> = ({ entityId, isStatic }) => {
+	const dispatch = useEditorDispatch();
+
 	const onToggleStatic = (ev: ChangeEvent<HTMLInputElement>): void => {
-		params.setIsStatic(ev.target.checked);
+		dispatch(setEntityStatic({ id: entityId, isStatic: ev.target.checked }));
 	};
 
 	return (
 		<label>
-			<FontAwesomeIcon icon={faThumbtack}/>
+			<FontAwesomeIcon icon={faThumbtack} />
 			&#32;
 			static:
 			&#32;
-			<input type="checkbox" checked={params.isStatic} onChange={onToggleStatic}/>
+			<input type="checkbox" checked={isStatic} onChange={onToggleStatic} />
 		</label>
 	);
 };
 
-export default observer(StaticParam);
+export default StaticParam;

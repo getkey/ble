@@ -1,15 +1,16 @@
-import React, { FunctionComponent, Fragment, ChangeEvent } from 'react';
+import React, { Fragment, type ChangeEvent, type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
-import { observer } from 'mobx-react-lite';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faDrawPolygon, faMousePointer, faHandRock } from '@fortawesome/free-solid-svg-icons';
-import { utils } from 'pixi.js';
+import { faDrawPolygon, faHandRock, faMousePointer } from '@fortawesome/free-solid-svg-icons';
 
-import { useStore } from 'src/hooks/useStore';
-import { EditorMode } from 'src/types/editor';
-import AddButton from 'src/components/AddButton';
-import { buttonCss, primaryButtonCss } from 'src/utils/buttons';
-import { darkSlateGray } from 'src/config';
+import { darkSlateGray } from '../config';
+import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
+import { setMode } from '../store/editorSlice';
+import { selectAvailableModes } from '../store/index';
+import { EditorMode } from '../types/editor';
+import { buttonCss, primaryButtonCss } from '../utils/buttons';
+import { hexToString } from '../utils/color';
+import AddButton from './AddButton';
 
 const RadioGroup = styled.div`
 	display: inline-flex;
@@ -25,7 +26,7 @@ const Label = styled.label`
 	cursor: pointer;
 	display: flex;
 	align-items: center;
-	color: ${utils.hex2string(darkSlateGray)};
+	color: ${hexToString(darkSlateGray)};
 
 	svg {
 		font-size: 1.5em;
@@ -39,14 +40,14 @@ const RadioButton = styled.input`
 	}
 `;
 
-const SelectButton: FunctionComponent = () => (
+const SelectButton: FunctionComponent<{ selected: boolean }> = () => (
 	<FontAwesomeIcon icon={faMousePointer} fixedWidth />
 );
-const PanButton: FunctionComponent = () => (
+const PanButton: FunctionComponent<{ selected: boolean }> = () => (
 	<FontAwesomeIcon icon={faHandRock} fixedWidth />
 );
-const AddVertexButton: FunctionComponent = () => (
-	<FontAwesomeIcon icon={faDrawPolygon}/>
+const AddVertexButton: FunctionComponent<{ selected: boolean }> = () => (
+	<FontAwesomeIcon icon={faDrawPolygon} />
 );
 
 const icons = {
@@ -57,20 +58,22 @@ const icons = {
 };
 
 const ModeBar: FunctionComponent = () => {
-	const { editor } = useStore();
+	const mode = useEditorSelector((state) => state.editor.mode);
+	const availableModes = useEditorSelector(selectAvailableModes);
+	const dispatch = useEditorDispatch();
 
 	function onChange(ev: ChangeEvent<HTMLInputElement>): void {
-		if (!editor.availableModes.some((allowedMode: EditorMode) => allowedMode === ev.target.value)) {
+		if (!availableModes.some((allowedMode: EditorMode) => allowedMode === ev.target.value)) {
 			throw new TypeError('Incorrect editor mode');
 		}
 		const newMode: EditorMode = EditorMode[ev.target.value as keyof typeof EditorMode];
-		editor.setMode(newMode);
+		dispatch(setMode(newMode));
 	}
 
 	return (
 		<RadioGroup>
-			{editor.availableModes.map((availableMode: EditorMode) => {
-				const selected = availableMode === editor.mode;
+			{availableModes.map((availableMode: EditorMode) => {
+				const selected = availableMode === mode;
 				const Component = icons[availableMode];
 				return (
 					<Fragment key={availableMode}>
@@ -78,7 +81,6 @@ const ModeBar: FunctionComponent = () => {
 							id={`editor-mode-${availableMode}`}
 							type="radio"
 							name="editor-mode"
-							key={availableMode}
 							value={availableMode}
 							checked={selected}
 							onChange={onChange}
@@ -87,7 +89,7 @@ const ModeBar: FunctionComponent = () => {
 							htmlFor={`editor-mode-${availableMode}`}
 							title={availableMode}
 						>
-							<Component selected={selected}/>
+							<Component selected={selected} />
 						</Label>
 					</Fragment>
 				);
@@ -96,4 +98,4 @@ const ModeBar: FunctionComponent = () => {
 	);
 };
 
-export default observer(ModeBar);
+export default ModeBar;

@@ -13,6 +13,7 @@ const Container = styled.div`
 	flex-direction: column;
 	background-color: white;
 	border-radius: 4px;
+	user-select: none;
 `;
 
 const Button = styled(ButtonReset)`

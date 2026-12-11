@@ -1,4 +1,5 @@
 import React, { type ChangeEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faThumbtack } from '@fortawesome/free-solid-svg-icons';
 
@@ -11,6 +12,7 @@ type Props = {
 };
 
 const StaticParam: FunctionComponent<Props> = ({ entityId, isStatic }) => {
+	const { t } = useTranslation();
 	const dispatch = useEditorDispatch();
 
 	const onToggleStatic = (ev: ChangeEvent<HTMLInputElement>): void => {
@@ -21,7 +23,7 @@ const StaticParam: FunctionComponent<Props> = ({ entityId, isStatic }) => {
 		<label>
 			<FontAwesomeIcon icon={faThumbtack} />
 			&#32;
-			static:
+			{t('param_static')}
 			&#32;
 			<input type="checkbox" checked={isStatic} onChange={onToggleStatic} />
 		</label>

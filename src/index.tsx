@@ -3,7 +3,17 @@ import { createRoot } from 'react-dom/client';
 
 import './standalone.css';
 import { Editor } from './components/Root';
+import { editorI18n, isRtlLanguage } from './i18n';
 import { inIframe, postMessage } from './utils/iframe';
+
+function applyDocumentLanguage(lang: string): void {
+	document.documentElement.lang = lang;
+	document.documentElement.dir = isRtlLanguage(lang) ? 'rtl' : 'ltr';
+	document.title = editorI18n.t('editor_title');
+}
+
+applyDocumentLanguage(editorI18n.resolvedLanguage ?? editorI18n.language ?? 'en');
+editorI18n.on('languageChanged', applyDocumentLanguage);
 
 const StandaloneApp: FunctionComponent = () => {
 	const [initialLevel, setInitialLevel] = useState<Record<string, unknown> | undefined>();

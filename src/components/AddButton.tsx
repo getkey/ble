@@ -1,9 +1,10 @@
 import React, { Fragment, useEffect, useState, type ChangeEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faShapes } from '@fortawesome/free-solid-svg-icons';
 
-import { addTypeAliases } from '../aliases';
+import { addTypeLabelKeys } from '../aliases';
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
 import { setAddType } from '../store/editorSlice';
 import { AddType, ballAddTypes, blockAddTypes, miscAddTypes } from '../types/entity';
@@ -30,14 +31,15 @@ const AddTypeCategory = styled.div`
 	margin: 0 0.5em;
 
 	&:first-child {
-		margin-left: 0;
+		margin-inline-start: 0;
 	}
 	&:last-child {
-		margin-right: 0;
+		margin-inline-end: 0;
 	}
 `;
 
 const AddButton: FunctionComponent<Props> = ({ selected }) => {
+	const { t } = useTranslation();
 	const [showDropdown, setShowDropdown] = useState(selected);
 	const currentAddType = useEditorSelector((state) => state.editor.addType);
 	const dispatch = useEditorDispatch();
@@ -75,7 +77,7 @@ const AddButton: FunctionComponent<Props> = ({ selected }) => {
 										checked={type === currentAddType}
 										value={type}
 									/>
-									{addTypeAliases[type]}
+									{t(addTypeLabelKeys[type])}
 								</Label>
 							))}
 						</AddTypeCategory>

@@ -1,4 +1,5 @@
 import React, { Fragment, type ChangeEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { saveAs } from 'file-saver';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -27,6 +28,7 @@ const Button = styled.button`
 `;
 
 const LoadSave: FunctionComponent = () => {
+	const { t } = useTranslation();
 	const store = useEditorStore();
 	const dispatch = useEditorDispatch();
 	const { onTest: hostOnTest, onUpload: hostOnUpload } = useEditorHost();
@@ -44,9 +46,7 @@ const LoadSave: FunctionComponent = () => {
 		try {
 			validateLevel(snapshot);
 		} catch (err) {
-			alert(`Error: your level contains invalid elements. Come to https://discord.gg/KEb4wSN for help!
-
-${err instanceof Error ? err.message : JSON.stringify(err)}`);
+			alert(t('alert_invalid_elements', { error: err instanceof Error ? err.message : JSON.stringify(err) }));
 		}
 
 		const level = selectLevel(store.getState());
@@ -72,7 +72,7 @@ ${err instanceof Error ? err.message : JSON.stringify(err)}`);
 				dispatch(replaceLevel(levelState));
 			} catch (err) {
 				console.error(err);
-				alert('Invalid file');
+				alert(t('alert_invalid_file'));
 			}
 		});
 		reader.readAsText(file);
@@ -86,9 +86,7 @@ ${err instanceof Error ? err.message : JSON.stringify(err)}`);
 			validateLevel(snapshot);
 		} catch (err) {
 			console.error(err);
-			alert(`Error: your level contains invalid elements. Come to https://discord.gg/KEb4wSN for help!
-
-${err instanceof Error ? err.message : JSON.stringify(err)}`);
+			alert(t('alert_invalid_elements', { error: err instanceof Error ? err.message : JSON.stringify(err) }));
 			return;
 		}
 
@@ -101,25 +99,25 @@ ${err instanceof Error ? err.message : JSON.stringify(err)}`);
 				<Button onClick={() => sendLevelToHost(hostOnTest)}>
 					<FontAwesomeIcon icon={faPlay} />
 					&#32;
-					Test
+					{t('test')}
 				</Button>
 			)}
 			{hostOnUpload && (
 				<Button onClick={() => sendLevelToHost(hostOnUpload)}>
 					<FontAwesomeIcon icon={faUpload} />
 					&#32;
-					Upload
+					{t('upload')}
 				</Button>
 			)}
 			<FilePicker>
 				<FontAwesomeIcon icon={faFolderOpen} />
 				&#32;
-				Import<input accept="application/json" type="file" onChange={onLoad} />
+				{t('import')}<input accept="application/json" type="file" onChange={onLoad} />
 			</FilePicker>
 			<Button onClick={onSave}>
 				<FontAwesomeIcon icon={faSave} />
 				&#32;
-				Export
+				{t('export')}
 			</Button>
 		</Fragment>
 	);

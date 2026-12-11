@@ -1,4 +1,5 @@
 import React, { type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSoap } from '@fortawesome/free-solid-svg-icons';
@@ -12,6 +13,7 @@ const Button = styled.button`
 `;
 
 const ClearButton: FunctionComponent = () => {
+	const { t } = useTranslation();
 	const dispatch = useEditorDispatch();
 
 	function onClear(): void {
@@ -22,7 +24,7 @@ const ClearButton: FunctionComponent = () => {
 		<Button onClick={onClear}>
 			<FontAwesomeIcon icon={faSoap} />
 			&#32;
-			Clear
+			{t('clear')}
 		</Button>
 	);
 };

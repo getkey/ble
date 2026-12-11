@@ -1,4 +1,5 @@
 import React, { type ChangeEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { DEG_TO_RAD, RAD_TO_DEG } from 'pixi.js';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -23,6 +24,7 @@ type Props = {
 };
 
 const AngleParam: FunctionComponent<Props> = ({ entityId, angle }) => {
+	const { t } = useTranslation();
 	const dispatch = useEditorDispatch();
 
 	const onChangeAngleSlider = (ev: ChangeEvent<HTMLInputElement>): void => {
@@ -48,7 +50,7 @@ const AngleParam: FunctionComponent<Props> = ({ entityId, angle }) => {
 			<label>
 				<FontAwesomeIcon icon={faRulerCombined} />
 				&#32;
-				angle:
+				{t('param_angle')}
 				&#32;
 				<AngleInput
 					min={-180}

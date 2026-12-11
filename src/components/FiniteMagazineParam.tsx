@@ -1,4 +1,5 @@
 import React, { type ChangeEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
@@ -16,6 +17,7 @@ type Props = {
 };
 
 const FiniteMagazineParam: FunctionComponent<Props> = ({ entityId, magazine }) => {
+	const { t } = useTranslation();
 	const dispatch = useEditorDispatch();
 
 	const onChangeMagazine = (ev: ChangeEvent<HTMLInputElement>): void => {
@@ -28,7 +30,7 @@ const FiniteMagazineParam: FunctionComponent<Props> = ({ entityId, magazine }) =
 		if (valid) {
 			dispatch(setHoppiMagazineString({ id: entityId, str: ev.target.value }));
 		} else {
-			ev.target.setCustomValidity('Must be a string of \'g\' for Grenades, \'b\' for Bombs and \'e\' for Empty slots.');
+			ev.target.setCustomValidity(t('magazine_validation'));
 			ev.target.reportValidity();
 		}
 	};

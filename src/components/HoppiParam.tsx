@@ -1,4 +1,5 @@
 import React, { type ChangeEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBomb } from '@fortawesome/free-solid-svg-icons';
 import styled from '@emotion/styled';
@@ -20,6 +21,7 @@ type Props = {
 };
 
 const HoppiParam: FunctionComponent<Props> = ({ hoppi }) => {
+	const { t } = useTranslation();
 	const dispatch = useEditorDispatch();
 	const mode = isInfiniteHoppiParams(hoppi.params) ? 'infinite' : 'finite';
 
@@ -33,8 +35,8 @@ const HoppiParam: FunctionComponent<Props> = ({ hoppi }) => {
 		<Container>
 			<FontAwesomeIcon icon={faBomb} />
 			<select value={mode} onChange={onChangeHoppiType}>
-				<option value="infinite">Infinite</option>
-				<option value="finite">Finite</option>
+				<option value="infinite">{t('ammo_mode_infinite')}</option>
+				<option value="finite">{t('ammo_mode_finite')}</option>
 			</select>
 			{isInfiniteHoppiParams(hoppi.params) && (
 				<InfiniteMagazineParam entityId={hoppi.id} infiniteAmmo={hoppi.params.infiniteAmmo} />

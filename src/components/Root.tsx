@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, type FunctionComponent } from 'react';
 import { Application } from '@pixi/react';
 import type { Application as PixiApplication } from 'pixi.js';
+import { I18nextProvider, useTranslation } from 'react-i18next';
 import { Provider } from 'react-redux';
 
 import '../global.css';
 import { useEditorInteractions } from '../hooks/useEditorInteractions';
 import { EditorReduxContext, useEditorDispatch } from '../hooks/useEditorStore';
 import { EditorHostContext, type EditorHostCallbacks } from '../hooks/useHost';
+import { editorI18n, isRtlLanguage, resolveLanguage } from '../i18n';
 import { setFontLoaded } from '../store/editorSlice';
 import { getEditorStore, loadLevelAndCenter, type EditorStore } from '../store/index';
 import { loadEditorFont } from '../utils/font';
@@ -20,6 +22,8 @@ export type EditorProps = EditorHostCallbacks & {
 	initialLevel?: Record<string, unknown>;
 	/** Stable key for `initialLevel` (e.g. levelId) so returning from Play doesn't overwrite edits or re-prompt. */
 	initialLevelKey?: string;
+	/** Optional BCP 47 language code from a host app (falls back to ?lng= and navigator.languages). */
+	language?: string;
 };
 
 let lastLoadedInitialKey: string | undefined;
@@ -32,9 +36,12 @@ type InnerProps = {
 };
 
 const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initialLevelKey, host }) => {
+	const { t, i18n } = useTranslation();
 	const dispatch = useEditorDispatch();
 	const canvasContainerRef = useRef<HTMLDivElement | null>(null);
 	const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
+	const activeLang = i18n.resolvedLanguage ?? i18n.language ?? 'en';
+	const dir = isRtlLanguage(activeLang) ? 'rtl' : 'ltr';
 
 	useEditorInteractions(canvas);
 
@@ -52,10 +59,10 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 		if (!initialLevel || !initialLevelKey) return;
 		if (initialLevelKey === lastLoadedInitialKey) return;
 		lastLoadedInitialKey = initialLevelKey;
-		if (window.confirm('The saved level will be overwritten. Are you sure?')) {
+		if (window.confirm(t('confirm_overwrite_level'))) {
 			dispatch(loadLevelAndCenter(initialLevel));
 		}
-	}, [dispatch, initialLevel, initialLevelKey]);
+	}, [dispatch, initialLevel, initialLevelKey, t]);
 
 	const handleInit = useCallback((app: PixiApplication) => {
 		setCanvas(app.canvas);
@@ -63,7 +70,7 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 
 	return (
 		<EditorHostContext.Provider value={host}>
-			<div className="ble-editor">
+			<div className="ble-editor" lang={activeLang} dir={dir}>
 				<div className="ble-ui">
 					<DomApp />
 				</div>
@@ -87,12 +94,20 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 export const Editor: FunctionComponent<EditorProps> = ({
 	initialLevel,
 	initialLevelKey,
+	language,
 	onHome,
 	onTest,
 	onUpload,
 }) => {
 	const [store, setStore] = useState<EditorStore | null>(null);
 	const [wasmError, setWasmError] = useState<string | null>(null);
+	const targetLanguage = resolveLanguage(undefined, undefined, language);
+
+	useEffect(() => {
+		if (editorI18n.resolvedLanguage !== targetLanguage) {
+			void editorI18n.changeLanguage(targetLanguage);
+		}
+	}, [targetLanguage]);
 
 	useEffect(() => {
 		let active = true;
@@ -113,22 +128,32 @@ export const Editor: FunctionComponent<EditorProps> = ({
 		[onHome, onTest, onUpload],
 	);
 
+	const dir = isRtlLanguage(targetLanguage) ? 'rtl' : 'ltr';
+
 	if (wasmError) {
-		return <div className="ble-editor">Failed to initialize level validator: {wasmError}</div>;
+		return (
+			<I18nextProvider i18n={editorI18n}>
+				<div className="ble-editor" lang={targetLanguage} dir={dir}>
+					{editorI18n.t('wasm_init_error', { error: wasmError })}
+				</div>
+			</I18nextProvider>
+		);
 	}
 	if (!store) {
-		return <div className="ble-editor" />;
+		return <div className="ble-editor" lang={targetLanguage} dir={dir} />;
 	}
 
 	return (
-		<Provider context={EditorReduxContext} store={store}>
-			<EditorInner
-				store={store}
-				initialLevel={initialLevel}
-				initialLevelKey={initialLevelKey}
-				host={host}
-			/>
-		</Provider>
+		<I18nextProvider i18n={editorI18n}>
+			<Provider context={EditorReduxContext} store={store}>
+				<EditorInner
+					store={store}
+					initialLevel={initialLevel}
+					initialLevelKey={initialLevelKey}
+					host={host}
+				/>
+			</Provider>
+		</I18nextProvider>
 	);
 };
 

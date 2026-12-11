@@ -1,4 +1,5 @@
 import React, { Fragment, useRef, type ChangeEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import languages from 'iso-639-1';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -35,7 +36,7 @@ const LanguageRow = styled.div`
 `;
 
 const LangLabel = styled.label`
-	text-align: right;
+	text-align: end;
 `;
 
 const SizeInput = styled(NumberInput)`
@@ -47,7 +48,15 @@ type Props = {
 	params: TextEntity['params'];
 };
 
+const ALIGN_LABEL_KEYS: Record<Align, string> = {
+	left: 'align_left',
+	center: 'align_center',
+	right: 'align_right',
+	justify: 'align_justify',
+};
+
 const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
+	const { t } = useTranslation();
 	const selectRef = useRef<HTMLSelectElement | null>(null);
 	const dispatch = useEditorDispatch();
 
@@ -93,7 +102,7 @@ const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 								{code !== 'en' && (
 									<DangerButton
 										onClick={(): void => onRemoveLanguage(code)}
-										title="Remove language"
+										title={t('remove_language')}
 									>
 										<FontAwesomeIcon icon={faTrashAlt} />
 									</DangerButton>
@@ -123,25 +132,25 @@ const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 					<button onClick={onAddLanguage}>
 						<FontAwesomeIcon icon={faLanguage} />
 						&#32;
-						Add language
+						{t('add_language')}
 					</button>
 				</div>
 			)}
 			<label>
 				<FontAwesomeIcon icon={faAlignLeft} />
 				&#32;
-				align:
+				{t('param_align')}
 				&#32;
 				<select value={params.align} onChange={onChangeAlign}>
 					{ALIGN_OPTIONS.map((align) => (
-						<option key={align} value={align}>{align}</option>
+						<option key={align} value={align}>{t(ALIGN_LABEL_KEYS[align])}</option>
 					))}
 				</select>
 			</label>
 			<label>
 				<FontAwesomeIcon icon={faTextHeight} />
 				&#32;
-				size:
+				{t('param_size')}
 				&#32;
 				<SizeInput
 					value={params.fontSize}

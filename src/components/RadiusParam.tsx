@@ -1,4 +1,5 @@
 import React, { type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircle } from '@fortawesome/free-regular-svg-icons';
@@ -23,6 +24,7 @@ type Props = {
 };
 
 const RadiusParam: FunctionComponent<Props> = ({ entityId, radius }) => {
+	const { t } = useTranslation();
 	const dispatch = useEditorDispatch();
 
 	const onChangeRadius = (nextRadius: number): void => {
@@ -41,7 +43,7 @@ const RadiusParam: FunctionComponent<Props> = ({ entityId, radius }) => {
 			<label>
 				<FontAwesomeIcon icon={faCircle} />
 				&#32;
-				radius:
+				{t('param_radius')}
 				&#32;
 				<RadiusInput
 					min={1}

@@ -10,7 +10,7 @@ const Container = styled.div`
 
 	position: absolute;
 	top: 100%;
-	right: 0;
+	inset-inline-end: 0;
 	max-height: 100vh;
 	overflow-x: auto;
 

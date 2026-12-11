@@ -1,4 +1,5 @@
 import React, { type ChangeEvent, type FocusEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { faRedo, faUndo } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -49,7 +50,7 @@ const LevelNameInput = styled.input`
 
 const Table = styled.div`
 	display: table;
-	margin-left: 0.5em;
+	margin-inline-start: 0.5em;
 `;
 const TableRow = styled.label`
 	display: table-row;
@@ -64,6 +65,7 @@ const Button = styled.button`
 `;
 
 const MenuBar: FunctionComponent = () => {
+	const { t } = useTranslation();
 	const name = useEditorSelector((state) => selectLevel(state).name);
 	const timings = useEditorSelector((state) => selectLevel(state).timings);
 	const canUndo = useEditorSelector(selectCanUndo);
@@ -112,12 +114,12 @@ const MenuBar: FunctionComponent = () => {
 					onChange={onNameChange}
 					onFocus={onNameFocus}
 					onBlur={onNameBlur}
-					placeholder="Level name"
+					placeholder={t('level_name_placeholder')}
 					required
 				/>
 				<Table>
 					<TableRow
-						title={`Finish in ${timings[0] / 1000}s or less to get 2 stars`}
+						title={t('two_stars_tooltip', { seconds: timings[0] / 1000 })}
 					>
 						<Text>★★</Text>
 						<StarInput
@@ -130,10 +132,10 @@ const MenuBar: FunctionComponent = () => {
 							onBlur={onStarBlur}
 							required
 						/>
-						<Text>secs</Text>
+						<Text>{t('secs')}</Text>
 					</TableRow>
 					<TableRow
-						title={`Finish in ${timings[1] / 1000}s or less to get 3 stars`}
+						title={t('three_stars_tooltip', { seconds: timings[1] / 1000 })}
 					>
 						<Text>★★★</Text>
 						<StarInput
@@ -146,7 +148,7 @@ const MenuBar: FunctionComponent = () => {
 							onBlur={onStarBlur}
 							required
 						/>
-						<Text>secs</Text>
+						<Text>{t('secs')}</Text>
 					</TableRow>
 				</Table>
 			</Line>
@@ -154,12 +156,12 @@ const MenuBar: FunctionComponent = () => {
 				<Button onClick={onUndo} disabled={!canUndo}>
 					<FontAwesomeIcon icon={faUndo} />
 					&#32;
-					Undo
+					{t('undo')}
 				</Button>
 				<Button onClick={onRedo} disabled={!canRedo}>
 					<FontAwesomeIcon icon={faRedo} />
 					&#32;
-					Redo
+					{t('redo')}
 				</Button>
 				<LoadSave />
 				<HomeButton />

@@ -1,4 +1,5 @@
 import React, { type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
@@ -8,7 +9,7 @@ import ButtonReset from './ButtonReset';
 const Container = styled.div`
 	position: absolute;
 	bottom: 16px;
-	right: 16px;
+	inset-inline-end: 16px;
 	display: flex;
 	flex-direction: column;
 	background-color: white;
@@ -28,13 +29,14 @@ const Separator = styled.hr`
 `;
 
 const ZoomButtons: FunctionComponent = () => {
+	const { t } = useTranslation();
 	const dispatch = useEditorDispatch();
 
 	return (
 		<Container>
-			<Button onClick={(): void => { dispatch(zoomBy(1.1)); }}>+</Button>
+			<Button title={t('zoom_in')} aria-label={t('zoom_in')} onClick={(): void => { dispatch(zoomBy(1.1)); }}>+</Button>
 			<Separator />
-			<Button onClick={(): void => { dispatch(zoomBy(0.9)); }}>-</Button>
+			<Button title={t('zoom_out')} aria-label={t('zoom_out')} onClick={(): void => { dispatch(zoomBy(0.9)); }}>-</Button>
 		</Container>
 	);
 };

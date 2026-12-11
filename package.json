@@ -38,10 +38,12 @@
 		"d3-interpolate": "^3.0.1",
 		"file-saver": "^2.0.5",
 		"history-adapter": "^2.1.1",
+		"i18next": "^27.2.12",
 		"iso-639-1": "^2.1.15",
 		"lzma": "^2.3.2",
 		"nanoid": "^5.0.9",
 		"poly-decomp": "^0.3.0",
+		"react-i18next": "^18.0.3",
 		"react-toastify": "^11.0.5",
 		"sat": "^0.9.0"
 	},

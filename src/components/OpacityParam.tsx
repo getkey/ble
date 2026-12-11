@@ -1,4 +1,5 @@
 import React, { type ChangeEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faDroplet } from '@fortawesome/free-solid-svg-icons';
@@ -22,6 +23,7 @@ type Props = {
 };
 
 const OpacityParam: FunctionComponent<Props> = ({ entityId, opacity }) => {
+	const { t } = useTranslation();
 	const dispatch = useEditorDispatch();
 
 	const onChange = (newOpacity: number): void => {
@@ -44,7 +46,7 @@ const OpacityParam: FunctionComponent<Props> = ({ entityId, opacity }) => {
 			<label>
 				<FontAwesomeIcon icon={faDroplet} />
 				&#32;
-				opacity:
+				{t('param_opacity')}
 				&#32;
 				<OpacityInput
 					value={opacity}

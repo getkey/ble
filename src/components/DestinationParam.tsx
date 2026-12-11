@@ -1,4 +1,5 @@
 import React, { useEffect, useState, type ChangeEvent, type FocusEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLink } from '@fortawesome/free-solid-svg-icons';
 
@@ -12,6 +13,7 @@ type Props = {
 };
 
 const DestinationParam: FunctionComponent<Props> = ({ entityId, destination: propDestination }) => {
+	const { t } = useTranslation();
 	const dispatch = useEditorDispatch();
 	const [destination, setDestination] = useState(propDestination);
 
@@ -36,16 +38,16 @@ const DestinationParam: FunctionComponent<Props> = ({ entityId, destination: pro
 	const onBlur = (ev: FocusEvent<HTMLInputElement>): void => {
 		const valid = ev.target.checkValidity();
 		if (!valid) {
-			ev.target.setCustomValidity('Must be a level URL or a level ID');
+			ev.target.setCustomValidity(t('destination_validation'));
 			ev.target.reportValidity();
 		}
 	};
 
 	return (
-		<label title="The level where this door leads. Leave empty to go to the menu.">
+		<label title={t('destination_tooltip')}>
 			<FontAwesomeIcon icon={faLink} />
 			&#32;
-			destination level:
+			{t('param_destination')}
 			&#32;
 			<input
 				type="text"

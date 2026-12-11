@@ -3,6 +3,7 @@ import { saveAs } from 'file-saver';
 import { toast } from 'react-toastify';
 
 import { gridCellSizeStorageKey, levelStorageKey } from '../config';
+import { editorI18n } from '../i18n';
 import sampleLevel from '../sampleLevel.json';
 import { EditorMode } from '../types/editor';
 import type IPoint from '../types/point';
@@ -120,14 +121,14 @@ function loadInitialLevelFromStorage(): LevelState {
 				validateLevel(storageLevel);
 				initialRaw = storageLevel as Record<string, unknown>;
 			} catch {
-				if (window.confirm('Your level appears to be corrupted.\nThe default level will erase it.\nDo you want to download it before it\'s overwritten?')) {
+				if (window.confirm(editorI18n.t('confirm_corrupted_level'))) {
 					const blob = new Blob([JSON.stringify(storageLevel)], { type: 'application/json; charset=utf-8' });
 					saveAs(blob, 'invalid-level.json');
 				}
 			}
 		}
 	} catch (err) {
-		alert(`Invalid level ${err}`);
+		alert(editorI18n.t('alert_invalid_level', { error: err instanceof Error ? err.message : String(err) }));
 	}
 	return deserializeLevel(initialRaw);
 }
@@ -221,7 +222,7 @@ export function copySelection() {
 		if (selected.length === 0) return;
 		const processed = selected.map(serializeEntity);
 		void serializePrefab(processed).then((prefab) => {
-			toast.success('Copied!', { autoClose: 1000 });
+			toast.success(editorI18n.t('toast_copied'), { autoClose: 1000 });
 			void navigator.clipboard.writeText(prefab);
 		});
 	};

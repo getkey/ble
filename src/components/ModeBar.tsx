@@ -1,4 +1,5 @@
 import React, { Fragment, type ChangeEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faDrawPolygon, faHandRock, faMousePointer } from '@fortawesome/free-solid-svg-icons';
@@ -57,7 +58,15 @@ const icons = {
 	[EditorMode.addVertex]: AddVertexButton,
 };
 
+const modeLabelKeys: Record<EditorMode, string> = {
+	[EditorMode.select]: 'mode_select',
+	[EditorMode.pan]: 'mode_pan',
+	[EditorMode.addBlock]: 'mode_addBlock',
+	[EditorMode.addVertex]: 'mode_addVertex',
+};
+
 const ModeBar: FunctionComponent = () => {
+	const { t } = useTranslation();
 	const mode = useEditorSelector((state) => state.editor.mode);
 	const availableModes = useEditorSelector(selectAvailableModes);
 	const dispatch = useEditorDispatch();
@@ -87,7 +96,7 @@ const ModeBar: FunctionComponent = () => {
 						/>
 						<Label
 							htmlFor={`editor-mode-${availableMode}`}
-							title={availableMode}
+							title={t(modeLabelKeys[availableMode])}
 						>
 							<Component selected={selected} />
 						</Label>

@@ -1,4 +1,5 @@
 import React, { Fragment, type ChangeEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLayerGroup } from '@fortawesome/free-solid-svg-icons';
@@ -27,6 +28,7 @@ type Props = {
 };
 
 const ZOrderParam: FunctionComponent<Props> = ({ entity }) => {
+	const { t } = useTranslation();
 	const entities = useEditorSelector((state) => selectLevel(state).entities);
 	const dispatch = useEditorDispatch();
 
@@ -53,7 +55,7 @@ const ZOrderParam: FunctionComponent<Props> = ({ entity }) => {
 				<label>
 					<FontAwesomeIcon icon={faLayerGroup} />
 					&#32;
-					z-order:
+					{t('param_z_order')}
 					&#32;
 					<OrderInput
 						value={posDisplay}
@@ -77,7 +79,7 @@ const ZOrderParam: FunctionComponent<Props> = ({ entity }) => {
 				/>
 			</Container>
 			{entity.kind === 'hoppi' && (
-				<Tip>Tip: the hoppi with the smallest z-order holds the camera</Tip>
+				<Tip>{t('hoppi_camera_tip')}</Tip>
 			)}
 		</Fragment>
 	);

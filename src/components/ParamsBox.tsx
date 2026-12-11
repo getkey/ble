@@ -1,9 +1,10 @@
 import React, { type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faTrashAlt } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
-import { entityDisplayName, isPolygonEntity } from '../store/geometry';
+import { entityLabelKey, isPolygonEntity } from '../store/geometry';
 import { selectSelectedEntities } from '../store/index';
 import { removeEntities } from '../store/levelSlice';
 import AngleParam from './AngleParam';
@@ -21,6 +22,7 @@ import VerticesParam from './VerticesParam';
 import ZOrderParam from './ZOrderParam';
 
 const ParamsBox: FunctionComponent = () => {
+	const { t } = useTranslation();
 	const selected = useEditorSelector(selectSelectedEntities);
 	const dispatch = useEditorDispatch();
 
@@ -28,7 +30,7 @@ const ParamsBox: FunctionComponent = () => {
 
 	if (selected.length > 1) {
 		return (
-			<Box title={`${selected.length} entities selected`} />
+			<Box title={t('entities_selected', { count: selected.length })} />
 		);
 	}
 
@@ -39,7 +41,7 @@ const ParamsBox: FunctionComponent = () => {
 	}
 
 	return (
-		<Box title={entityDisplayName(selectedEntity)}>
+		<Box title={t(entityLabelKey(selectedEntity))}>
 			{selectedEntity.kind === 'hoppi' && (
 				<HoppiParam hoppi={selectedEntity} />
 			)}
@@ -74,7 +76,7 @@ const ParamsBox: FunctionComponent = () => {
 			<DangerButton onClick={onDelete}>
 				<FontAwesomeIcon icon={faTrashAlt} />
 				&#32;
-				Delete entity
+				{t('delete_entity')}
 			</DangerButton>
 		</Box>
 	);

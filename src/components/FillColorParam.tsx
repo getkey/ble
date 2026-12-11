@@ -1,4 +1,5 @@
 import React, { type ChangeEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPalette } from '@fortawesome/free-solid-svg-icons';
@@ -18,6 +19,7 @@ type Props = {
 };
 
 const FillColorParam: FunctionComponent<Props> = ({ entityId, fillColor }) => {
+	const { t } = useTranslation();
 	const dispatch = useEditorDispatch();
 
 	const onChange = (ev: ChangeEvent<HTMLInputElement>): void => {
@@ -36,7 +38,7 @@ const FillColorParam: FunctionComponent<Props> = ({ entityId, fillColor }) => {
 			<label>
 				<FontAwesomeIcon icon={faPalette} />
 				&#32;
-				fill color:
+				{t('param_fill_color')}
 				&#32;
 				<input
 					type="color"

@@ -4,7 +4,7 @@ import { Box, Circle, Polygon, Vector } from 'sat';
 
 import { addTypeToBlock, blockAliases } from '../aliases';
 import { doorHeight, doorWidth, hoppiSize } from '../config';
-import { AddType, AmmoType, ballAddTypes, blockAddTypes } from '../types/entity';
+import { AddType, AmmoType, ballAddTypes, blockAddTypes, BlockType } from '../types/entity';
 import type IPoint from '../types/point';
 import { boxFromPolygons, pointSegmentDistanceSquared, pointsAligned } from '../utils/geom';
 import { canBeDecomposed, polygonArea, polygonIsSimple } from '../utils/level';
@@ -32,6 +32,31 @@ export function isInfiniteHoppiParams(params: HoppiEntity['params']): params is 
 
 export function isFiniteHoppiParams(params: HoppiEntity['params']): params is FiniteHoppiParams {
 	return 'magazine' in params;
+}
+
+const BLOCK_TYPE_TO_KEY_PART: Record<BlockType, string> = {
+	[BlockType.normal]: 'normal',
+	[BlockType.ice]: 'ice',
+	[BlockType.breakable]: 'breakable',
+	[BlockType.deadly]: 'fire',
+	[BlockType.bouncy]: 'bouncy',
+};
+
+export function entityLabelKey(entity: EditorEntity): string {
+	switch (entity.kind) {
+		case 'block':
+			return `entity_${BLOCK_TYPE_TO_KEY_PART[entity.type]}_polygon`;
+		case 'ball':
+			return `entity_${BLOCK_TYPE_TO_KEY_PART[entity.type]}_circle`;
+		case 'door':
+			return 'entity_door';
+		case 'hoppi':
+			return 'entity_hoppi';
+		case 'text':
+			return 'entity_text';
+		case 'paint':
+			return 'entity_paint';
+	}
 }
 
 export function entityDisplayName(entity: EditorEntity): string {

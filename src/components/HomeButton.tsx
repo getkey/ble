@@ -1,4 +1,5 @@
 import React, { type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faHome } from '@fortawesome/free-solid-svg-icons';
@@ -11,6 +12,7 @@ const Button = styled.button`
 `;
 
 const HomeButton: FunctionComponent = () => {
+	const { t } = useTranslation();
 	const { onHome } = useEditorHost();
 
 	if (!onHome) return null;
@@ -19,7 +21,7 @@ const HomeButton: FunctionComponent = () => {
 		<Button onClick={onHome}>
 			<FontAwesomeIcon icon={faHome} />
 			&#32;
-			Home
+			{t('home')}
 		</Button>
 	);
 };

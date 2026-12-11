@@ -1,4 +1,5 @@
 import React, { type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
@@ -18,10 +19,11 @@ const Container = styled.div`
 	align-items: center;
 	position: absolute;
 	top: calc(100% + 0.75em);
-	left: 0.5em;
+	inset-inline-start: 0.5em;
 `;
 
 const ToolBar: FunctionComponent = () => {
+	const { t } = useTranslation();
 	const gridCellSize = useEditorSelector((state) => state.editor.gridCellSize);
 	const dispatch = useEditorDispatch();
 
@@ -32,7 +34,7 @@ const ToolBar: FunctionComponent = () => {
 	return (
 		<Container>
 			<ModeBar />
-			<label>Grid size: <GridSizeInput min={0} value={gridCellSize} onChange={onCellSizeChange} /></label>
+			<label>{t('grid_size')} <GridSizeInput min={0} value={gridCellSize} onChange={onCellSizeChange} /></label>
 			<ClearButton />
 		</Container>
 	);

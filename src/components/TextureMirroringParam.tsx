@@ -1,4 +1,5 @@
 import React, { type ChangeEvent, type FunctionComponent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faReply } from '@fortawesome/free-solid-svg-icons';
 
@@ -11,6 +12,7 @@ type Props = {
 };
 
 const TextureMirroringParam: FunctionComponent<Props> = ({ entityId, rightFacing }) => {
+	const { t } = useTranslation();
 	const dispatch = useEditorDispatch();
 
 	const onToggleFacing = (ev: ChangeEvent<HTMLInputElement>): void => {
@@ -21,7 +23,7 @@ const TextureMirroringParam: FunctionComponent<Props> = ({ entityId, rightFacing
 		<label>
 			<FontAwesomeIcon icon={faReply} />
 			&#32;
-			flip horizontally:
+			{t('param_flip_horizontally')}
 			&#32;
 			<input type="checkbox" checked={rightFacing} onChange={onToggleFacing} />
 		</label>

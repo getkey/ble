@@ -1,5 +1,4 @@
 import i18next, { type i18n as I18nInstance } from 'i18next';
-import { initReactI18next } from 'react-i18next';
 
 import { isRtlLanguage, resolveLanguage, SUPPORTED_LANGUAGES, type SupportedLanguage } from './detect';
 import ar from './locales/ar.json';
@@ -24,10 +23,11 @@ export const resources: Record<SupportedLanguage, { translation: Record<string, 
 	'zh-TW': { translation: zhTW },
 };
 
-// Isolated i18next instance so embedding <Editor /> inside another i18next app never collides.
+// Isolated i18next instance provided via <I18nextProvider>: intentionally does NOT call
+// .use(initReactI18next) so embedding <Editor /> never overwrites a host app's global react-i18next singleton.
 export const editorI18n: I18nInstance = i18next.createInstance();
 
-void editorI18n.use(initReactI18next).init({
+void editorI18n.init({
 	resources,
 	lng: resolveLanguage(),
 	fallbackLng: 'en',

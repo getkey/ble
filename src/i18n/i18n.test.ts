@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { getI18n } from 'react-i18next';
 import { describe, expect, it } from 'vitest';
 
 import { addTypeLabelKeys, ammoLabelKeys } from '../aliases';
@@ -73,6 +74,10 @@ describe('editor i18n locale bundles', () => {
 		expect(editorI18n.t('undo', { lng: 'en' })).toBe('Undo');
 		expect(editorI18n.t('undo', { lng: 'fr' })).toBe('Annuler');
 		expect(editorI18n.t('undo', { lng: 'ar' })).toBe('تراجع');
+	});
+
+	it('does not overwrite react-i18next global default instance', () => {
+		expect(getI18n()).not.toBe(editorI18n);
 	});
 
 	it('defines every translation key referenced in src/', () => {

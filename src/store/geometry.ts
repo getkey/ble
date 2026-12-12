@@ -246,12 +246,16 @@ export function insertVertexAtNearestEdge(vertices: Vertex[], pos: IPoint): Vert
 	}
 	let nearestIndex = 0;
 	let nearestDistance = Infinity;
+	let nearestEndDistance = Infinity;
 	for (let i = 0; i < vertices.length; i += 1) {
 		const a = vertices[i]!;
 		const b = vertices[(i + 1) % vertices.length]!;
 		const distance = pointSegmentDistanceSquared(a, b, pos);
-		if (distance < nearestDistance) {
+		// on a tie, prefer the segment whose second point is closest to pos
+		const endDistance = (b.x - pos.x) ** 2 + (b.y - pos.y) ** 2;
+		if (distance < nearestDistance || (distance === nearestDistance && endDistance < nearestEndDistance)) {
 			nearestDistance = distance;
+			nearestEndDistance = endDistance;
 			nearestIndex = i;
 		}
 	}

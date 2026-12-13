@@ -8,7 +8,7 @@ import sampleLevel from '../sampleLevel.json';
 import { EditorMode } from '../types/editor';
 import type IPoint from '../types/point';
 import { validateLevel, withClampedTimings } from '../utils/level';
-import { centerEntities, getBounds } from '../utils/levelBounds';
+import { alignEntitiesTopLeft, getBounds } from '../utils/levelBounds';
 import { deserializePrefab, serializePrefab } from '../utils/serialization';
 import { deserializeEntity, deserializeLevel, serializeEntity, serializeLevel } from '../utils/snapshot';
 import { getStorage, setStorage } from '../utils/storage';
@@ -242,14 +242,14 @@ export function pasteFromClipboard(clipboardContent: string) {
 		void deserializePrefab(clipboardContent.trim())
 			.then((prefab) => {
 				const { editor } = getState();
-				const gridSnappedCenter = editor.gridCellSize > 0
+				const gridSnappedTopLeft = editor.gridCellSize > 0
 					? {
 						x: Math.round(editor.position.x / editor.gridCellSize) * editor.gridCellSize,
 						y: Math.round(editor.position.y / editor.gridCellSize) * editor.gridCellSize,
 					}
 					: { ...editor.position };
-				const centered = centerEntities(prefab, gridSnappedCenter) as Array<Record<string, unknown>>;
-				const entities = centered.map(deserializeEntity);
+				const aligned = alignEntitiesTopLeft(prefab, gridSnappedTopLeft) as Array<Record<string, unknown>>;
+				const entities = aligned.map(deserializeEntity);
 				dispatch(addEntities(entities));
 				dispatch(setSelection(entities.map((e) => e.id)));
 			})

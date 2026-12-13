@@ -99,6 +99,17 @@ export function centerEntities(entities: Array<any>, { x, y } = { x: 0, y: 0 }):
 		y: top + (bottom - top)/2,
 	};
 
+	return translateEntities(entities, x - center.x, y - center.y);
+}
+
+// Moves the entities so that the top-left corner of their AABB lands on (x, y)
+export function alignEntitiesTopLeft(entities: Array<any>, { x, y } = { x: 0, y: 0 }): Array<any> {
+	const { top, left } = getBounds(entities);
+
+	return translateEntities(entities, x - left, y - top);
+}
+
+function translateEntities(entities: Array<any>, dx: number, dy: number): Array<any> {
 	return entities.map((entity) => {
 		if ('vertices' in entity.params) {
 			return {
@@ -106,8 +117,8 @@ export function centerEntities(entities: Array<any>, { x, y } = { x: 0, y: 0 }):
 				params: {
 					...entity.params,
 					vertices: entity.params.vertices.map((vertex: any) => ({
-						x: vertex.x - center.x + x,
-						y: vertex.y - center.y + y,
+						x: vertex.x + dx,
+						y: vertex.y + dy,
 					})),
 				},
 			};
@@ -118,8 +129,8 @@ export function centerEntities(entities: Array<any>, { x, y } = { x: 0, y: 0 }):
 				...entity,
 				params: {
 					...entity.params,
-					x: entity.params.x - center.x + x,
-					y: entity.params.y - center.y + y,
+					x: entity.params.x + dx,
+					y: entity.params.y + dy,
 				},
 			};
 		}

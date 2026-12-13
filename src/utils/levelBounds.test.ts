@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { getBounds, getTextBounds, centerEntities } from './levelBounds';
+import { getBounds, getTextBounds, centerEntities, alignEntitiesTopLeft } from './levelBounds';
 
 describe('getBounds', () => {
 	test('polygon', () => {
@@ -231,6 +231,44 @@ describe('getTextBounds', () => {
 			bottom: 8,
 			left: -8,
 		});
+	});
+});
+
+describe('alignEntitiesTopLeft', () => {
+	test('moves the top-left corner of the AABB to the target', () => {
+		expect(alignEntitiesTopLeft([
+			{
+				type: 'normal',
+				params: {
+					vertices: [
+						{ x: 100, y: 100 },
+						{ x: 100, y: 200 },
+						{ x: 200, y: 200 },
+						{ x: 200, y: 100 },
+					],
+				},
+			},
+			{
+				type: 'endpoint',
+				params: { x: 150, y: 150, isStatic: true, rightFacing: true, angle: 0 },
+			},
+		], { x: 400, y: 800 })).toEqual([
+			{
+				type: 'normal',
+				params: {
+					vertices: [
+						{ x: 400, y: 830 },
+						{ x: 400, y: 930 },
+						{ x: 500, y: 930 },
+						{ x: 500, y: 830 },
+					],
+				},
+			},
+			{
+				type: 'endpoint',
+				params: { x: 450, y: 880, isStatic: true, rightFacing: true, angle: 0 },
+			},
+		]);
 	});
 });
 

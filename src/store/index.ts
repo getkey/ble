@@ -97,7 +97,15 @@ export function createEditorStore(options?: {
 			const { level, editor } = store.getState();
 			if (level.present !== lastLevel) {
 				lastLevel = level.present;
-				setStorage(levelStorageKey, serializeLevel(lastLevel));
+				// an invalid level must not overwrite the last valid one, or the next visit would find it corrupted
+				const serialized = serializeLevel(lastLevel);
+				let valid = true;
+				try {
+					validateLevel(serialized);
+				} catch {
+					valid = false;
+				}
+				if (valid) setStorage(levelStorageKey, serialized);
 			}
 			if (editor.gridCellSize !== lastGrid) {
 				lastGrid = editor.gridCellSize;

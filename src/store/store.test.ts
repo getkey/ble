@@ -8,7 +8,7 @@ import { nanoid } from 'nanoid';
 
 import { AddType, AmmoType, BlockType } from '../types/entity';
 import { initLevelWasmSync, MAX_TIMING, validateLevel } from '../utils/level';
-import { deserializePrefab, serializePrefab } from '../utils/serialization';
+import { deserializePrefab, initPrefabWasmSync, serializePrefab } from '../utils/serialization';
 import { deserializeLevel, serializeEntity, serializeLevel } from '../utils/snapshot';
 import {
 	setAddType,
@@ -123,6 +123,7 @@ function draw(store: Store, points: Array<{ x: number; y: number }>): void {
 beforeAll(() => {
 	const wasmPath = resolve(__dirname, '../generated/level/level_bg.wasm');
 	initLevelWasmSync(readFileSync(wasmPath));
+	return initPrefabWasmSync(readFileSync(resolve(__dirname, '../generated/prefab/prefab_bg.wasm')));
 });
 
 describe('RTK editor store + history-adapter undo/redo', () => {
@@ -845,13 +846,22 @@ describe('Snapshot serialization & wasm validation', () => {
 		expect(serialized.entities).toHaveLength(sampleLevel.entities.length);
 	});
 
-	test('prefab serializePrefab/deserializePrefab round-trips via LZMA + msgpack + wasm validator', async () => {
+	test('prefab serializePrefab/deserializePrefab round-trips through the prefab wasm and the validator', async () => {
 		const levelState = deserializeLevel(sampleLevel as Record<string, unknown>);
 		const serialized = serializeLevel(levelState);
 		const prefab = await serializePrefab(serialized.entities.slice(0, 2));
 		expect(prefab.startsWith('data:application/vnd.bombhopperio-prefab+msgpack;compression=lzma;base64,')).toBe(true);
 		const roundTripped = await deserializePrefab(prefab);
 		expect(roundTripped).toEqual(serialized.entities.slice(0, 2));
+	});
+
+	test('pastes the prefabs the earlier JS clipboard code wrote', async () => {
+		const fixtures = JSON.parse(readFileSync(resolve(__dirname, '../../crates/level/tests/prefab/prefabs.json'), 'utf8')) as
+			Array<{ name: string; entities: unknown; prefab: string }>;
+		for (const { entities, prefab } of fixtures) {
+			expect(await deserializePrefab(prefab)).toEqual(entities);
+		}
+		await expect(deserializePrefab('hello')).rejects.toThrow('not a prefab');
 	});
 
 	test('pasting moves the copy by whole grid cells, so it stays on the grid', async () => {

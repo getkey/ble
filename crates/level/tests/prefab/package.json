@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "description": "The JS the prefab module replaces (the editor's clipboard format until 2026-12), to record prefabs it wrote (generate.mjs)",
+  "type": "module",
+  "dependencies": {
+    "@msgpack/msgpack": "2.8.0",
+    "base64-js": "1.5.1",
+    "lzma": "2.3.2"
+  }
+}

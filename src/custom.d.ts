@@ -29,8 +29,3 @@ declare module 'poly-decomp' {
 	export function removeCollinearPoints(polygon: PolyDecompPolygon, thresholdAngle: number): number;
 	export function removeDuplicatePoints(polygon: PolyDecompPolygon, precision: number): void;
 }
-
-declare module 'lzma/src/lzma_worker-min.js?raw' {
-	const content: string;
-	export default content;
-}

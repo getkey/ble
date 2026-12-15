@@ -1,71 +1,48 @@
-import { decode, encode } from '@msgpack/msgpack';
-import { fromByteArray, toByteArray } from 'base64-js';
-import lzmaWorkerRaw from 'lzma/src/lzma_worker-min.js?raw';
-
+// The clipboard format, from the level crate (crates/level/src/prefab.rs, built to its own wasm module by
+// crates/level-wasm/build.sh). The module is loaded on the first copy or paste, not with the editor.
+import type { SyncInitInput } from '../generated/prefab/prefab';
 import type { SerializedEntity } from '../types/snapshot';
 import { validatePrefab } from './level';
 
-type LzmaWorker = {
-	compress: (data: Uint8Array, mode: number, cb: (bytes: null | Array<number>, error?: Error) => void) => void;
-	decompress: (data: Uint8Array, cb: (bytes: null | Array<number>, error?: Error) => void) => void;
-};
+type PrefabModule = typeof import('../generated/prefab/prefab');
 
-let cachedLzma: LzmaWorker | undefined;
+let prefabModule: Promise<PrefabModule> | undefined;
 
-function getLzma(): LzmaWorker {
-	if (!cachedLzma) {
-		const scope: { LZMA_WORKER?: LzmaWorker } = {};
-		new Function(lzmaWorkerRaw).call(scope);
-		if (!scope.LZMA_WORKER) {
-			throw new Error('Failed to initialize LZMA worker');
-		}
-		cachedLzma = scope.LZMA_WORKER;
+function loadPrefabModule(): Promise<PrefabModule> {
+	prefabModule ??= import('../generated/prefab/prefab').then(async (module) => {
+		await module.default();
+		return module;
+	});
+	// a failed load (offline…) can be retried on the next copy or paste
+	prefabModule.catch(() => {
+		prefabModule = undefined;
+	});
+	return prefabModule;
+}
+
+/** Synchronous initialization (e.g. in Node/Vitest unit tests with readFileSync bytes). */
+export async function initPrefabWasmSync(bytes: SyncInitInput): Promise<void> {
+	const module = await import('../generated/prefab/prefab');
+	module.initSync({ module: bytes });
+	prefabModule = Promise.resolve(module);
+}
+
+export async function serializePrefab(entities: Array<SerializedEntity>): Promise<string> {
+	const { encodePrefab } = await loadPrefabModule();
+	return encodePrefab(JSON.stringify(entities));
+}
+
+/** Rejects if `prefab` isn't prefab text, or holds entities that aren't valid. */
+export async function deserializePrefab(prefab: string): Promise<Array<SerializedEntity>> {
+	const { decodePrefab } = await loadPrefabModule();
+	let json: string;
+	try {
+		json = decodePrefab(prefab);
+	} catch (err) {
+		// wasm-bindgen throws the Rust error as a string
+		throw err instanceof Error ? err : new Error(String(err));
 	}
-	return cachedLzma;
-}
-
-export function serializePrefab(entities: Array<SerializedEntity>): Promise<string> {
-	const packed = encode(entities);
-
-	return new Promise((resolve, reject) => {
-		getLzma().compress(packed, 1, (bytes: null | Array<number>, error?: Error) => {
-			if (error || bytes === null) {
-				reject(error);
-				return;
-			}
-
-			const base64 = fromByteArray(Uint8Array.from(bytes));
-			resolve(`data:application/vnd.bombhopperio-prefab+msgpack;compression=lzma;base64,${base64}`);
-		});
-	});
-}
-
-export function deserializePrefab(prefab: string): Promise<Array<SerializedEntity>> {
-	return new Promise((resolve, reject) => {
-		const matches = /^data:application\/vnd\.bombhopperio-prefab\+msgpack;compression=lzma;base64,(.+)$/.exec(prefab);
-		if (!matches || matches.length < 2) {
-			reject(new Error('No match detected'));
-			return;
-		}
-		const b64 = matches[1]!;
-		const byteArray = toByteArray(b64);
-
-		getLzma().decompress(byteArray, (bytes: null | Array<number>, error?: Error) => {
-			if (error || bytes === null) {
-				reject(error);
-				return;
-			}
-
-			const deserialized = decode(bytes);
-
-			try {
-				validatePrefab(deserialized);
-			} catch (err) {
-				reject(err);
-				return;
-			}
-
-			resolve(deserialized as Array<SerializedEntity>);
-		});
-	});
+	const entities: unknown = JSON.parse(json);
+	validatePrefab(entities);
+	return entities as Array<SerializedEntity>;
 }

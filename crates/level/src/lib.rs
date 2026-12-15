@@ -5,6 +5,7 @@
 pub mod decomp;
 pub mod geom;
 mod model;
+pub mod prefab;
 pub mod validate;
 
 pub use geom::Point;

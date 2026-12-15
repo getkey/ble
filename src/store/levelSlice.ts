@@ -148,21 +148,20 @@ export const levelSlice = createSlice({
 		setLevelName: groupedUndoable((level, action: PayloadAction<string>) => {
 			level.name = action.payload;
 		}),
+		// each sets its own time only: typing "15" over "20" must not drag the other star to 1 s on the "1";
+		// orderStarTimings puts them back in order when the field is left
 		set2StarsTime: groupedUndoable((level, action: PayloadAction<number>) => {
-			const ms = clampTiming(action.payload);
-			level.timings[0] = ms;
-			// 2 stars must always be >= 3 stars
-			if (ms < level.timings[1]) {
-				level.timings[1] = ms;
-			}
+			level.timings[0] = clampTiming(action.payload);
 		}),
 		set3StarsTime: groupedUndoable((level, action: PayloadAction<number>) => {
-			const ms = clampTiming(action.payload);
-			level.timings[1] = ms;
-			// 3 stars must always be <= 2 stars
-			if (ms > level.timings[0]) {
-				level.timings[0] = ms;
-			}
+			level.timings[1] = clampTiming(action.payload);
+		}),
+		/** 2 stars must take at least as long as 3 stars: the other time follows the one just edited */
+		orderStarTimings: groupedUndoable((level, action: PayloadAction<'2stars' | '3stars'>) => {
+			const [two, three] = level.timings;
+			if (two >= three) return;
+			if (action.payload === '2stars') level.timings[1] = two;
+			else level.timings[0] = three;
 		}),
 		/** Adds entities; invalid polygons are left out (the level never holds one). */
 		addEntities: groupedUndoable((level, action: PayloadAction<EditorEntity[]>) => {
@@ -386,6 +385,7 @@ export const {
 	setLevelName,
 	set2StarsTime,
 	set3StarsTime,
+	orderStarTimings,
 	addEntities,
 	removeEntities,
 	moveEntities,

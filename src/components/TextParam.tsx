@@ -1,4 +1,4 @@
-import React, { Fragment, useRef, type ChangeEvent, type FunctionComponent } from 'react';
+import React, { Fragment, useState, type ChangeEvent, type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
 import languages from 'iso-639-1';
 import styled from '@emotion/styled';
@@ -22,6 +22,8 @@ import NumberInput from './NumberInput';
 
 const ALIGN_OPTIONS: readonly Align[] = ['left', 'center', 'right', 'justify'];
 const ALL_LANGUAGE_CODES = languages.getAllCodes();
+/** offered first when adding a language: the game's main languages, in this order */
+const SUGGESTED_LANGUAGE_CODES = ['es', 'fr', 'de', 'pt', 'ru', 'ar', 'zh'];
 
 const LanguageList = styled.div`
 	display: table;
@@ -57,7 +59,8 @@ const ALIGN_LABEL_KEYS: Record<Align, string> = {
 
 const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 	const { t } = useTranslation();
-	const selectRef = useRef<HTMLSelectElement | null>(null);
+	// the language to add: kept while it's still available, otherwise the next suggested one
+	const [pickedLanguage, setPickedLanguage] = useState<string | null>(null);
 	const dispatch = useEditorDispatch();
 
 	const onChangeText = (ev: ChangeEvent<HTMLTextAreaElement>, code: string): void => {
@@ -71,16 +74,20 @@ const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 		dispatch(stopUndoGroup());
 	}
 
+	const unusedLanguages = ALL_LANGUAGE_CODES.filter((code) => params.copy[code] === undefined);
+	const languageToAdd = pickedLanguage !== null && params.copy[pickedLanguage] === undefined
+		? pickedLanguage
+		: SUGGESTED_LANGUAGE_CODES.find((code) => params.copy[code] === undefined) ?? unusedLanguages[0];
+
 	const onAddLanguage = (): void => {
-		if (selectRef.current === null) return;
-		dispatch(setTextCopy({ id: entityId, lang: selectRef.current.value, text: '' }));
+		if (languageToAdd === undefined) return;
+		dispatch(setTextCopy({ id: entityId, lang: languageToAdd, text: '' }));
+		setPickedLanguage(null);
 	};
 
 	const onRemoveLanguage = (code: string): void => {
 		dispatch(removeTextLang({ id: entityId, lang: code }));
 	};
-
-	const unusedLanguages = ALL_LANGUAGE_CODES.filter((code) => params.copy[code] === undefined);
 
 	const onChangeAlign = (ev: ChangeEvent<HTMLSelectElement>): void => {
 		dispatch(setTextAlign({ id: entityId, align: ev.target.value as Align }));
@@ -124,7 +131,11 @@ const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 			</LanguageList>
 			{unusedLanguages.length > 0 && (
 				<div>
-					<select ref={selectRef} defaultValue="es">
+					<select
+						value={languageToAdd}
+						onChange={(ev): void => setPickedLanguage(ev.target.value)}
+						aria-label={t('add_language')}
+					>
 						{unusedLanguages.map((code) => (
 							<option key={code} value={code}>{languages.getNativeName(code)}</option>
 						))}

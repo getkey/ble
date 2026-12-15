@@ -3,6 +3,7 @@ import type { FederatedPointerEvent, Graphics } from 'pixi.js';
 
 import { lineWidth, selectColor } from '../config';
 import type IPoint from '../types/point';
+import { useEntityCursor } from '../hooks/useEntityCursor';
 import './pixiExtend';
 
 type Props = {
@@ -26,6 +27,7 @@ const Point: FunctionComponent<Props> = ({
 	scale,
 	onPointerDown,
 }) => {
+	const cursor = useEntityCursor();
 	const draw = useCallback((g: Graphics) => {
 		g.clear();
 		g.circle(0, 0, radius)
@@ -43,7 +45,7 @@ const Point: FunctionComponent<Props> = ({
 			position={position}
 			scale={scale}
 			eventMode="static"
-			cursor="move"
+			cursor={cursor}
 			onPointerDown={onPointerDown}
 		/>
 	);

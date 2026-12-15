@@ -3,6 +3,7 @@ import type { FederatedPointerEvent, Graphics } from 'pixi.js';
 
 import { doorColor, doorHeight, doorWidth, lineWidth } from '../config';
 import { getLineColor, getStrokeColor } from '../utils/color';
+import { useEntityCursor } from '../hooks/useEntityCursor';
 import './pixiExtend';
 
 type Props = {
@@ -14,6 +15,7 @@ type Props = {
 };
 
 const Door: FunctionComponent<Props> = ({ x, y, rotation, rightFacing, onPointerDown }) => {
+	const cursor = useEntityCursor();
 	const draw = useCallback((g: Graphics) => {
 		g.clear();
 
@@ -58,7 +60,7 @@ const Door: FunctionComponent<Props> = ({ x, y, rotation, rightFacing, onPointer
 			rotation={rotation}
 			scale={{ x: rightFacing ? -1 : 1, y: 1 }}
 			eventMode="static"
-			cursor="move"
+			cursor={cursor}
 			onPointerDown={onPointerDown}
 		/>
 	);

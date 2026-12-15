@@ -42,8 +42,8 @@ const AngleParam: FunctionComponent<Props> = ({ entityId, angle }) => {
 		dispatch(stopUndoGroup());
 	}
 
-	// remove floating point inaccuracies by flooring
-	const angleDegrees = Math.floor(angle * RAD_TO_DEG);
+	// remove floating point inaccuracies (30° is stored as 29.999…°: flooring showed 29)
+	const angleDegrees = Math.round(angle * RAD_TO_DEG);
 
 	return (
 		<Container>

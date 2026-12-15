@@ -91,6 +91,9 @@ const selectionPruningMiddleware: Middleware<object, EditorRootState> = (storeAp
 	return result;
 };
 
+/** How long autosave waits after a level change, so a drag or typing doesn't save on every frame */
+export const LEVEL_SAVE_DELAY_MS = 300;
+
 export function createEditorStore(options?: {
 	initialLevel?: LevelState;
 	gridCellSize?: number;
@@ -117,25 +120,42 @@ export function createEditorStore(options?: {
 	if (options?.persist) {
 		let lastLevel = store.getState().level.present;
 		let lastGrid = store.getState().editor.gridCellSize;
+		let saveTimer: ReturnType<typeof setTimeout> | null = null;
+		// exporting and validating the whole level is too slow for every frame of a drag: save at most every
+		// LEVEL_SAVE_DELAY_MS
+		const saveLevel = () => {
+			if (saveTimer !== null) clearTimeout(saveTimer);
+			saveTimer = null;
+			const level = store.getState().level.present;
+			if (level === lastLevel) return;
+			lastLevel = level;
+			// only ever persist a valid level: drafts are left out, and if something is still invalid the
+			// last valid save is kept
+			const snapshot = exportableLevel(level);
+			try {
+				validateLevel(snapshot);
+				setStorage(levelStorageKey, snapshot);
+			} catch (err) {
+				console.warn('Not persisting an invalid level', err);
+			}
+		};
 		store.subscribe(() => {
 			const { level, editor } = store.getState();
-			if (level.present !== lastLevel) {
-				lastLevel = level.present;
-				// only ever persist a valid level: drafts are left out, and if something is still invalid the
-				// last valid save is kept
-				const snapshot = exportableLevel(lastLevel);
-				try {
-					validateLevel(snapshot);
-					setStorage(levelStorageKey, snapshot);
-				} catch (err) {
-					console.warn('Not persisting an invalid level', err);
-				}
+			if (level.present !== lastLevel && saveTimer === null) {
+				saveTimer = setTimeout(saveLevel, LEVEL_SAVE_DELAY_MS);
 			}
 			if (editor.gridCellSize !== lastGrid) {
 				lastGrid = editor.gridCellSize;
 				setStorage(gridCellSizeStorageKey, lastGrid);
 			}
 		});
+		// don't lose the last edits when the tab is closed or hidden before the delay is over
+		if (typeof window !== 'undefined') {
+			window.addEventListener('pagehide', saveLevel);
+			document.addEventListener('visibilitychange', () => {
+				if (document.visibilityState === 'hidden') saveLevel();
+			});
+		}
 	}
 
 	return store;

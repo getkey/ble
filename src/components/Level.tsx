@@ -1,4 +1,5 @@
-import React, { type FunctionComponent, type ReactNode } from 'react';
+import React, { useEffect, type FunctionComponent, type ReactNode } from 'react';
+import { useApplication } from '@pixi/react';
 import type { FederatedPointerEvent } from 'pixi.js';
 
 import { useEditorSelector } from '../hooks/useEditorStore';
@@ -21,13 +22,23 @@ const Level: FunctionComponent<Props> = ({ children, onBackgroundPointerDown }) 
 	const cameraPos = getCameraPos(editor.renderZone);
 	const placementBlocked = usePlacementPreview()?.blocked ?? false;
 	const cursor = getGlobalCursor(editor.mode, editor.panning, placementBlocked);
+	const { app, isInitialised } = useApplication();
+
+	// Pixi shows the cursor of the deepest thing under the pointer, never a parent's: the grid and entities outside
+	// select mode have none, so they get Pixi's "default" style, which is the mode's cursor
+	useEffect(() => {
+		if (!isInitialised) return;
+		const { events } = app.renderer;
+		events.cursorStyles.default = cursor;
+		// Pixi only applies it on the next pointer move: show it now (a mode change from the keyboard)
+		app.canvas.style.cursor = cursor;
+	}, [app, isInitialised, cursor]);
 
 	return (
 		<pixiContainer
 			pivot={editor.position}
 			scale={editor.scale}
 			position={cameraPos}
-			cursor={cursor}
 			eventMode="static"
 		>
 			<Grid onBackgroundPointerDown={onBackgroundPointerDown} />

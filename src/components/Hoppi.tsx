@@ -5,6 +5,7 @@ import type { FederatedPointerEvent, Graphics } from 'pixi.js';
 
 import { darkSlateGray, eyeColor, hoppiColor, hoppiSize, lineWidth } from '../config';
 import { hexToString, stringToHex } from '../utils/color';
+import { useEntityCursor } from '../hooks/useEntityCursor';
 import './pixiExtend';
 
 const bodyLineColor = stringToHex(
@@ -30,6 +31,7 @@ type Props = {
 };
 
 const Hoppi: FunctionComponent<Props> = ({ x, y, rotation, onPointerDown }) => {
+	const cursor = useEntityCursor();
 	const draw = useCallback((g: Graphics) => {
 		g.clear();
 
@@ -58,7 +60,7 @@ const Hoppi: FunctionComponent<Props> = ({ x, y, rotation, onPointerDown }) => {
 			y={y}
 			rotation={rotation}
 			eventMode="static"
-			cursor="move"
+			cursor={cursor}
 			onPointerDown={onPointerDown}
 		/>
 	);

@@ -7,6 +7,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
 import { editorRedo, editorUndo, selectCanUndo, selectEditorCanRedo, selectLevel } from '../store/index';
 import {
+	orderStarTimings,
 	set2StarsTime,
 	set3StarsTime,
 	setLevelName,
@@ -93,7 +94,13 @@ const MenuBar: FunctionComponent = () => {
 	function onStarFocus(): void {
 		dispatch(startUndoGroup());
 	}
-	function onStarBlur(): void {
+	// in the same undo step as the typing
+	function on2StarsBlur(): void {
+		dispatch(orderStarTimings('2stars'));
+		dispatch(stopUndoGroup());
+	}
+	function on3StarsBlur(): void {
+		dispatch(orderStarTimings('3stars'));
 		dispatch(stopUndoGroup());
 	}
 
@@ -129,7 +136,7 @@ const MenuBar: FunctionComponent = () => {
 							value={timings[0] / 1000}
 							onChange={on2StarsChange}
 							onFocus={onStarFocus}
-							onBlur={onStarBlur}
+							onBlur={on2StarsBlur}
 							required
 						/>
 						<Text>{t('secs')}</Text>
@@ -145,7 +152,7 @@ const MenuBar: FunctionComponent = () => {
 							value={timings[1] / 1000}
 							onChange={on3StarsChange}
 							onFocus={onStarFocus}
-							onBlur={onStarBlur}
+							onBlur={on3StarsBlur}
 							required
 						/>
 						<Text>{t('secs')}</Text>

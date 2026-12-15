@@ -3,6 +3,7 @@ import { Assets, type FederatedPointerEvent, type Graphics, type Texture } from 
 
 import invalidPolygonUrl from '../../static/invalid_polygon.png';
 import type IPoint from '../types/point';
+import { useEntityCursor } from '../hooks/useEntityCursor';
 import './pixiExtend';
 
 let cachedInvalidTexture: Texture | null = null;
@@ -34,6 +35,7 @@ type Props = {
 };
 
 const Polygon: FunctionComponent<Props> = ({ fill, points, showInvalidTexture, alpha = 1, onPointerDown }) => {
+	const cursor = useEntityCursor();
 	const [invalidTexture, setInvalidTexture] = useState<Texture | null>(() => cachedInvalidTexture);
 
 	useEffect(() => {
@@ -67,7 +69,7 @@ const Polygon: FunctionComponent<Props> = ({ fill, points, showInvalidTexture, a
 			draw={draw}
 			alpha={alpha}
 			eventMode="static"
-			cursor="move"
+			cursor={cursor}
 			onPointerDown={onPointerDown}
 		/>
 	);

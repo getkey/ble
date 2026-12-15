@@ -10,7 +10,6 @@ import {
 	loadLevel,
 	redo,
 	removeEntities,
-	removeVertices,
 	replaceLevel,
 	undo,
 } from './levelSlice';
@@ -271,10 +270,6 @@ export const editorSlice = createSlice({
 				const removed = new Set(action.payload);
 				if (state.draft && removed.has(state.draft.entityId)) dropDraft(state);
 				state.selectionIds = state.selectionIds.filter((id) => !removed.has(id));
-			})
-			.addCase(removeVertices, (state, action) => {
-				const removed = new Set(action.payload);
-				state.vertexSelectionIds = state.vertexSelectionIds.filter((id) => !removed.has(id));
 			})
 			.addCase(clearLevel, (state) => {
 				dropDraft(state);

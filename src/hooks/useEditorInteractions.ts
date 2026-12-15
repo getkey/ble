@@ -75,6 +75,21 @@ function isEditableTarget(target: EventTarget | null): boolean {
 }
 
 /**
+ * Whether a document-wide shortcut must leave this key or clipboard event alone: typing in a field, or an event
+ * from elsewhere in the page when the editor is embedded in a host app (nothing focused is the editor's)
+ */
+function ignoresShortcuts(target: EventTarget | null): boolean {
+	if (isEditableTarget(target)) return true;
+	if (!(target instanceof Element) || target === document.body || target === document.documentElement) return false;
+	return target.closest('.ble-editor') === null;
+}
+
+/** Space activates a focused button, link or menu item: it mustn't also switch to pan */
+function activatedBySpace(target: EventTarget | null): boolean {
+	return target instanceof Element && target.closest('button, a[href], [role="button"], [role="menuitem"]') !== null;
+}
+
+/**
  * Attaches canvas and window/document keyboard, wheel, pan, resize, clipboard, and undo/redo
  * listeners for the editor, cleaning everything up on unmount.
  */
@@ -142,7 +157,9 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 				document.removeEventListener('pointerup', finish);
 				document.removeEventListener('pointercancel', finish);
 				activePanCleanup = null;
-				store.dispatch(setMode(oldMode));
+				// already in pan mode (the Pan tool, or Space held: its keyup restores the mode, maybe before this
+				// pointerup): leave the mode alone, or a released Space would leave the editor stuck in pan mode
+				if (oldMode !== EditorMode.pan) store.dispatch(setMode(oldMode));
 				store.dispatch(setPanning(false));
 			};
 
@@ -222,9 +239,10 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 		let spaceOldMode: EditorMode | null = null;
 
 		const onKeyDown = (ev: KeyboardEvent) => {
-			if (isEditableTarget(ev.target)) return;
+			if (ignoresShortcuts(ev.target)) return;
 
 			if (ev.key === ' ') {
+				if (activatedBySpace(ev.target)) return;
 				ev.preventDefault();
 				if (spaceOldMode === null) {
 					spaceOldMode = store.getState().editor.mode;
@@ -246,30 +264,34 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 			}
 		};
 
-		const onKeyUp = (ev: KeyboardEvent) => {
-			if (spaceOldMode !== null && ev.key === ' ') {
-				const restore = spaceOldMode;
-				spaceOldMode = null;
-				store.dispatch(setMode(restore));
-			}
+		const releaseSpace = () => {
+			if (spaceOldMode === null) return;
+			const restore = spaceOldMode;
+			spaceOldMode = null;
+			store.dispatch(setMode(restore));
 		};
+		const onKeyUp = (ev: KeyboardEvent) => {
+			if (ev.key === ' ') releaseSpace();
+		};
+		// the keyup never comes if the window loses focus while Space is held
+		const onBlur = () => releaseSpace();
 
 		const onCopy = (ev: ClipboardEvent) => {
-			if (isEditableTarget(ev.target)) return;
+			if (ignoresShortcuts(ev.target)) return;
 			if (store.getState().editor.selectionIds.length > 0) {
 				store.dispatch(copySelection());
 			}
 		};
 
 		const onCut = (ev: ClipboardEvent) => {
-			if (isEditableTarget(ev.target)) return;
+			if (ignoresShortcuts(ev.target)) return;
 			if (store.getState().editor.selectionIds.length > 0) {
 				store.dispatch(cutSelection());
 			}
 		};
 
 		const onPaste = (ev: ClipboardEvent) => {
-			if (isEditableTarget(ev.target)) return;
+			if (ignoresShortcuts(ev.target)) return;
 			if (!ev.clipboardData) return;
 			Array.from(ev.clipboardData.items)
 				.filter(({ type }) => type === 'text/plain')
@@ -282,6 +304,7 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 
 		document.addEventListener('keydown', onKeyDown);
 		document.addEventListener('keyup', onKeyUp);
+		window.addEventListener('blur', onBlur);
 		window.addEventListener('copy', onCopy);
 		window.addEventListener('cut', onCut);
 		window.addEventListener('paste', onPaste);
@@ -289,6 +312,7 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 		return () => {
 			document.removeEventListener('keydown', onKeyDown);
 			document.removeEventListener('keyup', onKeyUp);
+			window.removeEventListener('blur', onBlur);
 			window.removeEventListener('copy', onCopy);
 			window.removeEventListener('cut', onCut);
 			window.removeEventListener('paste', onPaste);

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeAll, describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 
 import sampleLevel from '../sampleLevel.json';
 import { nanoid } from 'nanoid';
@@ -30,6 +30,7 @@ import { exportableLevel } from '../utils/snapshot';
 import { getStorage } from '../utils/storage';
 import {
 	createEditorStore,
+	LEVEL_SAVE_DELAY_MS,
 	editorRedo,
 	editorUndo,
 	selectEditorCanRedo,
@@ -59,6 +60,7 @@ import {
 	removeEntities,
 	removeVertices,
 	reorderEntity,
+	orderStarTimings,
 	set2StarsTime,
 	set3StarsTime,
 	setDoorDestination,
@@ -295,19 +297,34 @@ describe('Selection pruning & entity/vertex operations', () => {
 		expect(selectLevel(store.getState()).entities.find((e) => e.id === single.id)).toBeUndefined();
 	});
 
-	test('star timings enforce 2-star >= 3-star and MAX_TIMING clamping', () => {
+	test('star timings: typing sets one time; leaving the field puts them in order; MAX_TIMING clamping', () => {
 		const store = createEditorStore();
-		store.dispatch(set2StarsTime(10000));
-		store.dispatch(set3StarsTime(5000));
-		expect(selectLevel(store.getState()).timings).toEqual([10000, 5000]);
+		store.dispatch(set2StarsTime(20000));
+		store.dispatch(set3StarsTime(10000));
+		expect(selectLevel(store.getState()).timings).toEqual([20000, 10000]);
 
-		// Lowering 2-star below 3-star pulls 3-star down
+		// retyping 2 stars as "15": the "1" doesn't drag 3 stars down
+		store.dispatch(startUndoGroup());
+		store.dispatch(set2StarsTime(1000));
+		expect(selectLevel(store.getState()).timings).toEqual([1000, 10000]);
+		store.dispatch(set2StarsTime(15000));
+		store.dispatch(orderStarTimings('2stars'));
+		store.dispatch(stopUndoGroup());
+		expect(selectLevel(store.getState()).timings).toEqual([15000, 10000]);
+
+		// left lower than 3 stars: 3 stars follows, in the same undo step
+		store.dispatch(startUndoGroup());
 		store.dispatch(set2StarsTime(3000));
+		store.dispatch(orderStarTimings('2stars'));
+		store.dispatch(stopUndoGroup());
 		expect(selectLevel(store.getState()).timings).toEqual([3000, 3000]);
+		store.dispatch(undo());
+		expect(selectLevel(store.getState()).timings).toEqual([15000, 10000]);
 
-		// Raising 3-star above 2-star pulls 2-star up
-		store.dispatch(set3StarsTime(8000));
-		expect(selectLevel(store.getState()).timings).toEqual([8000, 8000]);
+		// 3 stars left above 2 stars: 2 stars follows
+		store.dispatch(set3StarsTime(18000));
+		store.dispatch(orderStarTimings('3stars'));
+		expect(selectLevel(store.getState()).timings).toEqual([18000, 18000]);
 
 		// Values above MAX_TIMING clamp
 		store.dispatch(set2StarsTime(MAX_TIMING + 1e10));
@@ -667,14 +684,22 @@ describe('Polygons always stay valid', () => {
 		expect(blockVertices(store, arrow.id)).toEqual(before);
 	});
 
-	test('removing vertices that would make a polygon invalid is refused', () => {
+	test('removing vertices that would make a polygon invalid is refused, keeping the selection', () => {
 		const store = createEditorStore({ initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
 		// a square can't lose 2 of its 4 vertices
 		const block = square({ x: 0, y: 0 }, 120);
 		store.dispatch(addEntities([block]));
 		const before = selectLevel(store.getState());
-		store.dispatch(removeVerticesChecked(block.params.vertices.slice(0, 2).map((v) => v.id)));
+		const twoVertices = block.params.vertices.slice(0, 2).map((v) => v.id);
+		store.dispatch(setVertexSelection({ entityIds: [block.id], vertexIds: twoVertices }));
+		store.dispatch(removeVerticesChecked(twoVertices));
 		expect(selectLevel(store.getState())).toBe(before);
+		// the vertices are still there: so is their selection
+		expect(store.getState().editor.vertexSelectionIds).toEqual(twoVertices);
+
+		// an accepted removal drops the removed vertex from the selection
+		store.dispatch(removeVerticesChecked([twoVertices[0]!]));
+		expect(store.getState().editor.vertexSelectionIds).toEqual([twoVertices[1]]);
 	});
 
 	test('random edits never leave an invalid polygon in the level', () => {
@@ -721,24 +746,49 @@ describe('Polygons always stay valid', () => {
 	});
 
 	test('drawings in progress are never exported or persisted', () => {
+		vi.useFakeTimers();
 		const { store, draftId } = startDrawing({ x: 0, y: 0 }, true);
 		draw(store, [{ x: 120, y: 0 }]);
+		vi.runAllTimers();
 		expect(exportableLevel(selectLevel(store.getState())).entities).toEqual([]);
 		expect((getStorage(levelStorageKey) as { entities: unknown[] } | null)?.entities ?? []).toEqual([]);
 
 		draw(store, [{ x: 120, y: 120 }]);
+		vi.runAllTimers();
 		expect((getStorage(levelStorageKey) as { entities: unknown[] } | null)?.entities ?? []).toEqual([]);
 		store.dispatch(finishDrawing());
+		vi.runAllTimers();
+		vi.useRealTimers();
 		const persisted = getStorage(levelStorageKey) as { entities: unknown[] };
 		expect(persisted.entities).toHaveLength(1);
 		expect(() => validateLevel(persisted)).not.toThrow();
 		expect(blockVertices(store, draftId)).toHaveLength(3);
 	});
 
+	test('autosave waits for the edits to settle', () => {
+		vi.useFakeTimers();
+		const savedBefore = getStorage(levelStorageKey);
+		const store = createEditorStore({ persist: true, initialLevel: { name: 'Saved', timings: [0, 0], entities: [] } });
+		const block = square({ x: 0, y: 0 }, 120);
+		store.dispatch(addEntities([block]));
+		// a drag: many changes, no save yet
+		store.dispatch(startUndoGroup());
+		for (let i = 1; i <= 20; i++) store.dispatch(moveEntities({ ids: [block.id], dx: 1, dy: 0 }));
+		store.dispatch(stopUndoGroup());
+		expect(getStorage(levelStorageKey)).toEqual(savedBefore);
+		vi.advanceTimersByTime(LEVEL_SAVE_DELAY_MS);
+		vi.useRealTimers();
+		const persisted = getStorage(levelStorageKey) as { entities: Array<{ params: { vertices: Array<{ x: number }> } }> };
+		expect(persisted.entities[0]!.params.vertices.map((v) => v.x)).toEqual(block.params.vertices.map((v) => v.x + 20));
+	});
+
 	test('an emptied level name still autosaves and exports, with the default name', () => {
+		vi.useFakeTimers();
 		const store = createEditorStore({ persist: true, initialLevel: { name: 'Mine', timings: [0, 0], entities: [] } });
 		store.dispatch(setLevelName(''));
 		store.dispatch(addEntities([square({ x: 0, y: 0 }, 120)]));
+		vi.runAllTimers();
+		vi.useRealTimers();
 		const persisted = getStorage(levelStorageKey) as { name: string; entities: unknown[] };
 		expect(persisted.name).toBe('My level');
 		expect(persisted.entities).toHaveLength(1);

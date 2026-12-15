@@ -2,6 +2,7 @@ import React, { useMemo, type FunctionComponent } from 'react';
 import type { FederatedPointerEvent, Rectangle } from 'pixi.js';
 
 import { useEditorSelector } from '../hooks/useEditorStore';
+import { useEntityCursor } from '../hooks/useEntityCursor';
 import type IPoint from '../types/point';
 import type { Align } from '../types/snapshot';
 import { PIXEL_FONT_FAMILY, editorFontSupports } from '../utils/font';
@@ -41,6 +42,7 @@ const ProgressiveText: FunctionComponent<Props> = ({
 	onPointerDown,
 }) => {
 	const fontLoaded = useEditorSelector((state) => state.editor.fontLoaded);
+	const entityCursor = useEntityCursor();
 	const textStr = String(text);
 
 	const fallbackStyle = useMemo(() => ({
@@ -66,7 +68,7 @@ const ProgressiveText: FunctionComponent<Props> = ({
 		rotation,
 		alpha,
 		eventMode: interactive ? ('static' as const) : ('none' as const),
-		cursor: interactive ? 'move' : 'auto',
+		cursor: interactive ? entityCursor : 'auto',
 		hitArea,
 		onPointerDown: interactive ? onPointerDown : undefined,
 	};

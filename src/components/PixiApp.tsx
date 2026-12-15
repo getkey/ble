@@ -1,11 +1,15 @@
 import React, { useMemo, type FunctionComponent } from 'react';
+import type { FederatedPointerEvent } from 'pixi.js';
 
 import { useCanvasPointerHandlers } from '../hooks/useEditorInteractions';
 import { useEditorSelector } from '../hooks/useEditorStore';
-import { entityAsAabb, isPolygonValid } from '../store/geometry';
+import { entityAsAabb, isPolygonValidAfterMerge } from '../store/geometry';
+import type { DrawDraft } from '../store/editorSlice';
 import { selectLevel } from '../store/index';
+import type { EditorEntity } from '../store/types';
 import Circle from './Circle';
 import Door from './Door';
+import DrawPreview from './DrawPreview';
 import Hoppi from './Hoppi';
 import Level from './Level';
 import ModifiablePolygon from './ModifiablePolygon';
@@ -22,11 +26,41 @@ const entityColors = {
 	bouncy: 0xff9900, // orange
 } as const;
 
+/** The polygon being drawn: rendered from the draft (not the level), translucent, without the invalid texture. */
+const DraftPolygon: FunctionComponent<{
+	draft: DrawDraft;
+	entities: ReadonlyArray<EditorEntity>;
+	vertexSelectionSet: ReadonlySet<string>;
+	onVertexPointerDown: (entityId: string, vertexId: string, ev: FederatedPointerEvent) => void;
+	onEntityPointerDown: (entityId: string, ev: FederatedPointerEvent) => void;
+}> = ({ draft, entities, vertexSelectionSet, onVertexPointerDown, onEntityPointerDown }) => {
+	const entity = draft.entity ?? entities.find((e) => e.id === draft.entityId);
+	const points = useMemo(() => draft.vertices.map((vertex) => ({
+		point: { x: vertex.x, y: vertex.y },
+		isSelected: vertexSelectionSet.has(vertex.id),
+		id: vertex.id,
+	})), [draft.vertices, vertexSelectionSet]);
+	if (!entity || (entity.kind !== 'block' && entity.kind !== 'paint')) return null;
+	const fill = entity.kind === 'block' ? entityColors[entity.type] : entity.params.fillColor;
+	const opacity = entity.kind === 'paint' ? entity.params.opacity : 1;
+	return (
+		<ModifiablePolygon
+			isValid
+			fill={fill}
+			alpha={opacity * 0.6}
+			points={points}
+			onVertexPointerDown={(ev, vertexId) => onVertexPointerDown(draft.entityId, vertexId, ev)}
+			onPolygonPointerDown={(ev) => onEntityPointerDown(draft.entityId, ev)}
+		/>
+	);
+};
+
 const PixiApp: FunctionComponent = () => {
 	const entities = useEditorSelector((state) => selectLevel(state).entities);
 	const selectionIds = useEditorSelector((state) => state.editor.selectionIds);
 	const vertexSelectionIds = useEditorSelector((state) => state.editor.vertexSelectionIds);
 	const selectionBox = useEditorSelector((state) => state.editor.selectionBox);
+	const draft = useEditorSelector((state) => state.editor.draft);
 
 	const { onEntityPointerDown, onVertexPointerDown, onBackgroundPointerDown } = useCanvasPointerHandlers();
 
@@ -63,6 +97,7 @@ const PixiApp: FunctionComponent = () => {
 						);
 					}
 					case 'block': {
+						if (entity.id === draft?.entityId) return null; // drawn by the draft below
 						const { vertices } = entity.params;
 						const points = vertices.map((vertex) => ({
 							point: { x: vertex.x, y: vertex.y },
@@ -72,7 +107,7 @@ const PixiApp: FunctionComponent = () => {
 						return (
 							<ModifiablePolygon
 								key={entity.id}
-								isValid={isPolygonValid(vertices)}
+								isValid={isPolygonValidAfterMerge(vertices)}
 								fill={entityColors[entity.type]}
 								points={points}
 								onVertexPointerDown={(ev, vertexId) => onVertexPointerDown(entity.id, vertexId, ev)}
@@ -124,6 +159,7 @@ const PixiApp: FunctionComponent = () => {
 						);
 					}
 					case 'paint': {
+						if (entity.id === draft?.entityId) return null; // drawn by the draft below
 						const { vertices, opacity, fillColor } = entity.params;
 						const points = vertices.map((vertex) => ({
 							point: { x: vertex.x, y: vertex.y },
@@ -133,7 +169,7 @@ const PixiApp: FunctionComponent = () => {
 						return (
 							<ModifiablePolygon
 								key={entity.id}
-								isValid={isPolygonValid(vertices)}
+								isValid={isPolygonValidAfterMerge(vertices)}
 								fill={fillColor}
 								alpha={opacity}
 								points={points}
@@ -144,6 +180,8 @@ const PixiApp: FunctionComponent = () => {
 					}
 				}
 			})}
+			{draft && <DraftPolygon draft={draft} entities={entities} vertexSelectionSet={vertexSelectionSet} onVertexPointerDown={onVertexPointerDown} onEntityPointerDown={onEntityPointerDown} />}
+			<DrawPreview />
 			{selectionBox && (
 				<SelectionBox
 					x={selectionBox.start.x}

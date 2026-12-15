@@ -8,12 +8,12 @@ import { faFolderOpen, faPlay, faSave, faUpload } from '@fortawesome/free-solid-
 import { useEditorDispatch, useEditorStore } from '../hooks/useEditorStore';
 import { useEditorHost } from '../hooks/useHost';
 import { selectLevel } from '../store/index';
-import { cleanEntities, replaceLevel } from '../store/levelSlice';
+import { replaceLevel } from '../store/levelSlice';
 import type { SerializedLevel } from '../types/snapshot';
 import { buttonCss } from '../utils/buttons';
 import { toFilename } from '../utils/io';
-import { validateLevel, withClampedTimings } from '../utils/level';
-import { deserializeLevel, serializeLevel } from '../utils/snapshot';
+import { InvalidLevelError, validateLevel, withClampedTimings } from '../utils/level';
+import { deserializeLevel, exportableLevel } from '../utils/snapshot';
 
 const FilePicker = styled.label`
 	${buttonCss};
@@ -34,10 +34,8 @@ const LoadSave: FunctionComponent = () => {
 	const { onTest: hostOnTest, onUpload: hostOnUpload } = useEditorHost();
 
 	function prepareSnapshot(): SerializedLevel {
-		// don't want invalid entities to end up in the snapshot
-		dispatch(cleanEntities({}));
-		const level = selectLevel(store.getState());
-		return serializeLevel(level);
+		// drafts and invalid entities are left out (the level being edited isn't touched)
+		return exportableLevel(selectLevel(store.getState()));
 	}
 
 	function onSave(): void {
@@ -47,6 +45,7 @@ const LoadSave: FunctionComponent = () => {
 			validateLevel(snapshot);
 		} catch (err) {
 			alert(t('alert_invalid_elements', { error: err instanceof Error ? err.message : JSON.stringify(err) }));
+			return;
 		}
 
 		const level = selectLevel(store.getState());
@@ -68,11 +67,14 @@ const LoadSave: FunctionComponent = () => {
 			try {
 				const raw = JSON.parse(ev_.target.result as string) as Record<string, unknown>;
 				const clamped = withClampedTimings(raw);
+				validateLevel(clamped);
 				const levelState = deserializeLevel(clamped);
 				dispatch(replaceLevel(levelState));
 			} catch (err) {
 				console.error(err);
-				alert(t('alert_invalid_file'));
+				alert(err instanceof InvalidLevelError
+					? t('alert_invalid_level', { error: err.message })
+					: t('alert_invalid_file'));
 			}
 		});
 		reader.readAsText(file);

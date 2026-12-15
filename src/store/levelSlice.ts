@@ -15,14 +15,15 @@ import type { Align } from '../types/snapshot';
 import { clampTiming } from '../utils/level';
 import {
 	cleanPolygonInPlace,
-	cleanSuperposedVerticesInPlace,
-	insertVertexAtNearestEdge,
+	isPolygonValid,
+	isPolygonValidAfterMerge,
+	mergeRedundantVerticesInPlace,
 	isFiniteHoppiParams,
 	isInfiniteHoppiParams,
 	isPolygonEntity,
 	magazineFromString,
 } from './geometry';
-import { doorDestinationRegex, type EditorEntity, type LevelState } from './types';
+import { doorDestinationRegex, type EditorEntity, type LevelState, type PolygonEntity, type Vertex } from './types';
 
 export const levelHistory = createHistoryAdapter<LevelState>({ limit: 100 });
 
@@ -165,8 +166,9 @@ export const levelSlice = createSlice({
 				level.timings[0] = ms;
 			}
 		}),
+		/** Adds entities; invalid polygons are left out (the level never holds one). */
 		addEntities: groupedUndoable((level, action: PayloadAction<EditorEntity[]>) => {
-			level.entities.push(...action.payload);
+			level.entities.push(...action.payload.filter((entity) => !isPolygonEntity(entity) || isPolygonValid(entity.params.vertices)));
 		}),
 		removeEntities: groupedUndoable((level, action: PayloadAction<string[]>) => {
 			const ids = new Set(action.payload);
@@ -211,6 +213,8 @@ export const levelSlice = createSlice({
 		setEntityRadius: groupedUndoable((level, action: PayloadAction<{ id: string; radius: number }>) => {
 			const entity = findEntity(level, action.payload.id);
 			if (!entity || entity.kind !== 'ball') return;
+			// the validator requires a radius > 0
+			if (!Number.isFinite(action.payload.radius) || action.payload.radius <= 0) return;
 			entity.params.radius = action.payload.radius;
 		}),
 		setEntityFillColor: groupedUndoable((level, action: PayloadAction<{ id: string; fillColor: number }>) => {
@@ -281,65 +285,94 @@ export const levelSlice = createSlice({
 			if (action.payload.fontSize < 1 || !Number.isInteger(action.payload.fontSize)) return;
 			entity.params.fontSize = action.payload.fontSize;
 		}),
-		addVertex: groupedUndoable((level, action: PayloadAction<{ entityId: string; pos: IPoint }>) => {
-			const entity = findEntity(level, action.payload.entityId);
-			if (!entity || !isPolygonEntity(entity)) return;
-			insertVertexAtNearestEdge(entity.params.vertices, action.payload.pos);
+		/**
+		 * Commits a drawn polygon in one step: replaces the vertices of `entityId`, or adds `entity` (a new polygon,
+		 * its own vertices ignored). Refused (no-op) unless the vertices form a valid polygon.
+		 */
+		commitPolygon: groupedUndoable((level, action: PayloadAction<{ entityId: string; vertices: Vertex[]; entity?: PolygonEntity }>) => {
+			const { entityId, vertices, entity: newEntity } = action.payload;
+			if (!isPolygonValid(vertices)) return;
+			const existing = findEntity(level, entityId);
+			if (existing) {
+				if (!isPolygonEntity(existing)) return;
+				existing.params.vertices = vertices.map((v) => ({ ...v }));
+			} else if (newEntity && newEntity.id === entityId) {
+				level.entities.push({ ...newEntity, params: { ...newEntity.params, vertices: vertices.map((v) => ({ ...v })) } } as EditorEntity);
+			}
 		}),
+		/**
+		 * Moves `primaryId` to `primaryPos` and the other vertices by the same offset. The whole move is skipped if
+		 * a polygon would become invalid; landing exactly on a neighbour, or lining points up, counts as merging
+		 * the redundant vertex (the drag's mergeRedundantVertices removes it on release).
+		 */
 		moveVertices: groupedUndoable((level, action: PayloadAction<{
 			primaryId: string;
 			primaryPos: IPoint;
 			otherIds: string[];
 		}>) => {
 			const { primaryId, primaryPos, otherIds } = action.payload;
-			let dx = 0;
-			let dy = 0;
-			let found = false;
+			let primary: IPoint | undefined;
 			for (const entity of level.entities) {
 				if (!isPolygonEntity(entity)) continue;
-				const primary = entity.params.vertices.find((v) => v.id === primaryId);
-				if (primary) {
-					dx = primaryPos.x - primary.x;
-					dy = primaryPos.y - primary.y;
-					primary.x = primaryPos.x;
-					primary.y = primaryPos.y;
-					found = true;
-					break;
-				}
+				primary = entity.params.vertices.find((v) => v.id === primaryId);
+				if (primary) break;
 			}
-			if (!found || (dx === 0 && dy === 0)) return;
-			const otherSet = new Set(otherIds);
-			otherSet.delete(primaryId);
-			if (otherSet.size === 0) return;
+			if (!primary) return;
+			const dx = primaryPos.x - primary.x;
+			const dy = primaryPos.y - primary.y;
+			if (dx === 0 && dy === 0) return;
+			const moved = new Set(otherIds);
+			moved.add(primaryId);
+
+			const updates: Array<{ entity: Draft<PolygonEntity>; vertices: Vertex[] }> = [];
 			for (const entity of level.entities) {
 				if (!isPolygonEntity(entity)) continue;
-				for (const vertex of entity.params.vertices) {
-					if (otherSet.has(vertex.id)) {
-						vertex.x += dx;
-						vertex.y += dy;
-					}
-				}
+				const { vertices } = entity.params;
+				if (!vertices.some((v) => moved.has(v.id))) continue;
+				const candidate = vertices.map((v) => (moved.has(v.id) ? { id: v.id, x: v.x + dx, y: v.y + dy } : { ...v }));
+				if (!isPolygonValidAfterMerge(candidate, moved)) return;
+				updates.push({ entity, vertices: candidate });
+			}
+			for (const { entity, vertices } of updates) {
+				entity.params.vertices = vertices;
 			}
 		}),
+		/**
+		 * Removes vertices; a polygon losing all of them is removed. Refused (no-op) as a whole if a polygon
+		 * would be left invalid or with fewer than 3 vertices.
+		 */
 		removeVertices: groupedUndoable((level, action: PayloadAction<string[]>) => {
 			const ids = new Set(action.payload);
-			for (let i = level.entities.length - 1; i >= 0; i -= 1) {
-				const entity = level.entities[i]!;
+			const updates: Array<{ entity: Draft<PolygonEntity>; vertices: Vertex[] }> = [];
+			const removed = new Set<string>();
+			for (const entity of level.entities) {
 				if (!isPolygonEntity(entity)) continue;
-				const remaining = entity.params.vertices.filter((v) => !ids.has(v.id));
-				if (remaining.length === entity.params.vertices.length) continue;
+				const { vertices } = entity.params;
+				const remaining = vertices.filter((v) => !ids.has(v.id)).map((v) => ({ ...v }));
+				if (remaining.length === vertices.length) continue;
 				if (remaining.length === 0) {
-					level.entities.splice(i, 1);
+					removed.add(entity.id);
+				} else if (isPolygonValid(remaining)) {
+					updates.push({ entity, vertices: remaining });
 				} else {
-					entity.params.vertices = remaining;
+					return;
 				}
 			}
+			for (const { entity, vertices } of updates) {
+				entity.params.vertices = vertices;
+			}
+			if (removed.size > 0) {
+				level.entities = level.entities.filter((entity) => !removed.has(entity.id));
+			}
 		}),
-		cleanSuperposedVertices: groupedUndoable((level, action: PayloadAction<{ entityId: string; protectedIds?: string[] }>) => {
-			const entity = findEntity(level, action.payload.entityId);
-			if (!entity || !isPolygonEntity(entity)) return;
+		/** Merges the redundant vertices of the given polygons (see mergeRedundantVerticesInPlace), keeping the protected ones. */
+		mergeRedundantVertices: groupedUndoable((level, action: PayloadAction<{ entityIds: string[]; protectedIds?: string[] }>) => {
 			const protectedSet = action.payload.protectedIds ? new Set(action.payload.protectedIds) : undefined;
-			cleanSuperposedVerticesInPlace(entity.params.vertices, protectedSet);
+			for (const entityId of action.payload.entityIds) {
+				const entity = findEntity(level, entityId);
+				if (!entity || !isPolygonEntity(entity)) continue;
+				mergeRedundantVerticesInPlace(entity.params.vertices, protectedSet);
+			}
 		}),
 		cleanEntities: groupedUndoable((level, action: PayloadAction<{ entityIds?: string[]; protectedVertexIds?: string[] }>) => {
 			const ids = action.payload.entityIds ?? level.entities.map((e) => e.id);
@@ -380,10 +413,10 @@ export const {
 	removeTextLang,
 	setTextAlign,
 	setTextFontSize,
-	addVertex,
+	commitPolygon,
 	moveVertices,
 	removeVertices,
-	cleanSuperposedVertices,
+	mergeRedundantVertices,
 	cleanEntities,
 } = levelSlice.actions;
 

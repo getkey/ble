@@ -7,7 +7,7 @@ import { faDrawPolygon, faHandRock, faMousePointer } from '@fortawesome/free-sol
 import { darkSlateGray } from '../config';
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
 import { setMode } from '../store/editorSlice';
-import { selectAvailableModes } from '../store/index';
+import { finishDrawing, selectAvailableModes } from '../store/index';
 import { EditorMode } from '../types/editor';
 import { buttonCss, primaryButtonCss } from '../utils/buttons';
 import { hexToString } from '../utils/color';
@@ -76,6 +76,11 @@ const ModeBar: FunctionComponent = () => {
 			throw new TypeError('Incorrect editor mode');
 		}
 		const newMode: EditorMode = EditorMode[ev.target.value as keyof typeof EditorMode];
+		if (mode === EditorMode.addVertex && newMode !== EditorMode.pan) {
+			// commits the drawing (or drops a new one with < 3 points); refused while the shape is invalid
+			dispatch(finishDrawing({ nextMode: newMode }));
+			return;
+		}
 		dispatch(setMode(newMode));
 	}
 

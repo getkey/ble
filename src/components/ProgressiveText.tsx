@@ -4,7 +4,7 @@ import type { FederatedPointerEvent, Rectangle } from 'pixi.js';
 import { useEditorSelector } from '../hooks/useEditorStore';
 import type IPoint from '../types/point';
 import type { Align } from '../types/snapshot';
-import { PIXEL_FONT_FAMILY } from '../utils/font';
+import { PIXEL_FONT_FAMILY, editorFontSupports } from '../utils/font';
 import './pixiExtend';
 
 type Props = {
@@ -71,7 +71,8 @@ const ProgressiveText: FunctionComponent<Props> = ({
 		onPointerDown: interactive ? onPointerDown : undefined,
 	};
 
-	if (!fontLoaded) {
+	// BitmapText draws unsupported characters as nothing, so fall back to a regular Text for them.
+	if (!fontLoaded || !editorFontSupports(textStr)) {
 		return <pixiText {...commonProps} style={fallbackStyle} />;
 	}
 

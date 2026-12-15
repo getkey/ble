@@ -28,6 +28,7 @@ import editorReducer, {
 	setPosition,
 	setSelection,
 	startDraft,
+	type DraftSeed,
 	type DrawDraft,
 	type EditorSliceState,
 } from './editorSlice';
@@ -301,7 +302,7 @@ export function draftOrPending(
 	draft: DrawDraft | null,
 	target: PolygonEntity | undefined,
 	vertexSelectionIds: ReadonlyArray<string>,
-): Omit<DrawDraft, 'discardArmed' | 'undoStack' | 'redoStack'> | undefined {
+): DraftSeed | undefined {
 	if (draft) return draft;
 	if (!target) return undefined;
 	const { vertices } = target.params;
@@ -324,7 +325,7 @@ export type Placement =
 	| { kind: 'none' };
 
 /** What clicking at `pos` (already snapped) would do to the drawing. */
-export function computePlacement(draft: Omit<DrawDraft, 'discardArmed' | 'undoStack' | 'redoStack'> | undefined, pos: IPoint): Placement {
+export function computePlacement(draft: DraftSeed | undefined, pos: IPoint): Placement {
 	if (!draft) return { kind: 'none' };
 	const { vertices, anchorId } = draft;
 	const anchorIndex = vertices.findIndex((v) => v.id === anchorId);

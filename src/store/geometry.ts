@@ -219,7 +219,7 @@ export function entityAsAabb(entity: EditorEntity): Box {
 	}
 	const sat = entityAsSat(entity);
 	if (sat.kind === 'circle') {
-		return (sat.circle as unknown as { getAABBAsBox(): Box }).getAABBAsBox();
+		return sat.circle.getAABBAsBox();
 	}
 	return boxFromPolygons(sat.polygons);
 }

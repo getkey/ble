@@ -32,6 +32,9 @@ export type DrawDraft = {
 	redoStack: DraftSnapshot[];
 };
 
+/** What a drawing starts from (startDraft adds the rest) */
+export type DraftSeed = Omit<DrawDraft, 'discardArmed' | 'undoStack' | 'redoStack'>;
+
 export type EditorSliceState = {
 	position: IPoint;
 	scale: number;
@@ -120,7 +123,7 @@ export const editorSlice = createSlice({
 				state.drawCursor = null;
 			}
 		},
-		startDraft(state, action: PayloadAction<Omit<DrawDraft, 'discardArmed' | 'undoStack' | 'redoStack'>>) {
+		startDraft(state, action: PayloadAction<DraftSeed>) {
 			state.draft = { ...action.payload, discardArmed: false, undoStack: [], redoStack: [] };
 			state.abandonedDraft = null;
 		},

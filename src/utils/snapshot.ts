@@ -3,8 +3,10 @@ import { nanoid } from 'nanoid';
 import { AmmoType, BlockType } from '../types/entity';
 import type { Align, SerializedEntity, SerializedLevel } from '../types/snapshot';
 import { clampTiming } from './level';
-import { isFiniteHoppiParams } from '../store/geometry';
+import { cleanPolygonInPlace, isFiniteHoppiParams, isPolygonValid } from '../store/geometry';
 import type { EditorEntity, LevelState, Vertex } from '../store/types';
+
+export const DEFAULT_LEVEL_NAME = 'My level';
 
 function makeVertices(raw: ReadonlyArray<{ x: number; y: number }>): Vertex[] {
 	return raw.map(({ x, y }) => ({ id: nanoid(), x, y }));
@@ -241,4 +243,27 @@ export function serializeLevel(level: LevelState): SerializedLevel {
 		timings: [level.timings[0], level.timings[1]],
 		entities: level.entities.map(serializeEntity),
 	};
+}
+
+/**
+ * The level as it may leave the editor (file, localStorage, host): polygons are cleaned the way deselecting
+ * cleans them, drafts (< 3 vertices), polygons that are still invalid and empty texts are left out, and an
+ * empty name becomes the default one.
+ * Doesn't modify `level`.
+ */
+export function exportableLevel(level: LevelState): SerializedLevel {
+	const entities: EditorEntity[] = [];
+	for (const entity of level.entities) {
+		if (entity.kind === 'block' || entity.kind === 'paint') {
+			const vertices = entity.params.vertices.map((v) => ({ ...v }));
+			if (!cleanPolygonInPlace(vertices) || !isPolygonValid(vertices)) continue;
+			entities.push({ ...entity, params: { ...entity.params, vertices } } as EditorEntity);
+		} else if (entity.kind === 'text') {
+			if (Object.values(entity.params.copy).some((text) => text !== '')) entities.push(entity);
+		} else {
+			entities.push(entity);
+		}
+	}
+	// the name field can be emptied while typing; the validator requires one
+	return serializeLevel({ ...level, name: level.name === '' ? DEFAULT_LEVEL_NAME : level.name, entities });
 }

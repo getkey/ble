@@ -78,6 +78,14 @@ pub fn can_be_decomposed(coordinates: &[f64]) -> bool {
 	geom::can_be_decomposed(&points(coordinates))
 }
 
+/// The first rule the polygon breaks (the validator's message), or `undefined` if it is valid.
+/// Doesn't check the vertex count: the validator requires at least 3.
+#[wasm_bindgen(js_name = polygonProblem)]
+#[must_use]
+pub fn polygon_problem(coordinates: &[f64]) -> Option<String> {
+	level::validate::polygon_problem(&points(coordinates)).map(str::to_owned)
+}
+
 #[cfg(test)]
 mod tests {
 	use super::*;

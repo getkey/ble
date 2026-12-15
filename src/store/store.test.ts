@@ -4,18 +4,35 @@ import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import sampleLevel from '../sampleLevel.json';
-import { AddType, AmmoType } from '../types/entity';
+import { nanoid } from 'nanoid';
+
+import { AddType, AmmoType, BlockType } from '../types/entity';
 import { initLevelWasmSync, MAX_TIMING, validateLevel } from '../utils/level';
 import { deserializePrefab, serializePrefab } from '../utils/serialization';
 import { deserializeLevel, serializeLevel } from '../utils/snapshot';
 import {
 	setAddType,
+	setMode,
 	setSelection,
 	setVertexSelection,
 } from './editorSlice';
-import { createDefaultEntity, isPolygonEntity } from './geometry';
+import { createDefaultEntity, isPolygonEntity, isPolygonValid, isPolygonValidAfterMerge } from './geometry';
+import type { BlockEntity } from './types';
+import { levelStorageKey } from '../config';
+import { exportableLevel } from '../utils/snapshot';
+import { getStorage } from '../utils/storage';
 import {
 	createEditorStore,
+	editorRedo,
+	editorUndo,
+	selectEditorCanRedo,
+	finishDrawing,
+	getPlacement,
+	loadLevelAndCenter,
+	placeVertexAt,
+	removeLastDrawnVertex,
+	removeVerticesChecked,
+	startEditingPolygon,
 	selectAvailableModes,
 	selectCanRedo,
 	selectCanUndo,
@@ -26,9 +43,8 @@ import {
 } from './index';
 import {
 	addEntities,
-	addVertex,
 	cleanEntities,
-	cleanSuperposedVertices,
+	mergeRedundantVertices,
 	clearLevel,
 	moveEntities,
 	moveVertices,
@@ -39,6 +55,7 @@ import {
 	set2StarsTime,
 	set3StarsTime,
 	setDoorDestination,
+	setEntityRadius,
 	setHoppiMagazineString,
 	setHoppiMode,
 	setLevelName,
@@ -50,6 +67,48 @@ import {
 import { EditorMode } from '../types/editor';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+type Store = ReturnType<typeof createEditorStore>;
+
+function blockVertices(store: Store, id: string): Array<{ x: number; y: number }> {
+	const entity = selectLevel(store.getState()).entities.find((e) => e.id === id);
+	if (!entity || !isPolygonEntity(entity)) return [];
+	return entity.params.vertices.map(({ x, y }) => ({ x, y }));
+}
+
+function draftVertices(store: Store): Array<{ x: number; y: number }> {
+	return (store.getState().editor.draft?.vertices ?? []).map(({ x, y }) => ({ x, y }));
+}
+
+function polygon(points: Array<{ x: number; y: number }>): BlockEntity {
+	return {
+		id: nanoid(),
+		kind: 'block',
+		type: BlockType.normal,
+		params: { isStatic: true, vertices: points.map((p) => ({ id: nanoid(), ...p })) },
+	};
+}
+
+function square(origin: { x: number; y: number }, size: number): BlockEntity {
+	return polygon([
+		origin,
+		{ x: origin.x + size, y: origin.y },
+		{ x: origin.x + size, y: origin.y + size },
+		{ x: origin.x, y: origin.y + size },
+	]);
+}
+
+/** Starts drawing a normal block at `start` in an empty level, like clicking with the add tool. */
+function startDrawing(start: { x: number; y: number }, persist = false): { store: Store; draftId: string } {
+	const store = createEditorStore({ persist, initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
+	store.dispatch(setAddType(AddType.normalBlock));
+	store.dispatch(createEntityAt(start));
+	return { store, draftId: store.getState().editor.draft!.entityId };
+}
+
+function draw(store: Store, points: Array<{ x: number; y: number }>): void {
+	for (const point of points) store.dispatch(placeVertexAt(point));
+}
 
 beforeAll(() => {
 	const wasmPath = resolve(__dirname, '../generated/level/level_bg.wasm');
@@ -176,68 +235,58 @@ describe('RTK editor store + history-adapter undo/redo', () => {
 describe('Selection pruning & entity/vertex operations', () => {
 	test('undoing entity creation prunes dangling selection and vertexSelection IDs', () => {
 		const store = createEditorStore();
-		store.dispatch(setAddType(AddType.normalBlock));
-		store.dispatch(createEntityAt({ x: 0, y: 0 }));
-
-		const selected = selectSelectedEntities(store.getState());
-		expect(selected).toHaveLength(1);
-		const block = selected[0]!;
-		expect(isPolygonEntity(block)).toBe(true);
-		expect(store.getState().editor.mode).toBe(EditorMode.addVertex);
+		const block = square({ x: 0, y: 0 }, 120);
+		store.dispatch(addEntities([block]));
+		store.dispatch(setVertexSelection({ entityIds: [block.id], vertexIds: [block.params.vertices[0]!.id] }));
 		expect(selectAvailableModes(store.getState())).toContain(EditorMode.addVertex);
+		expect(store.getState().editor.vertexSelectionIds).toHaveLength(1);
 
-		if (isPolygonEntity(block)) {
-			store.dispatch(setVertexSelection({
-				entityIds: [block.id],
-				vertexIds: [block.params.vertices[0]!.id],
-			}));
-			expect(store.getState().editor.vertexSelectionIds).toHaveLength(1);
-		}
-
-		// Undo removes the newly created block -> middleware prunes both selection lists
+		// Undo removes the block -> middleware prunes both selection lists
 		store.dispatch(undo());
 		expect(store.getState().editor.selectionIds).toEqual([]);
 		expect(store.getState().editor.vertexSelectionIds).toEqual([]);
 		expect(selectAvailableModes(store.getState())).not.toContain(EditorMode.addVertex);
+
+		// creating a polygon starts a drawing (outside the level) in addVertex mode
+		store.dispatch(setAddType(AddType.normalBlock));
+		store.dispatch(createEntityAt({ x: 0, y: 0 }));
+		expect(store.getState().editor.mode).toBe(EditorMode.addVertex);
+		expect(store.getState().editor.draft?.vertices).toHaveLength(1);
+		expect(selectAvailableModes(store.getState())).toContain(EditorMode.addVertex);
+		expect(selectLevel(store.getState()).entities.filter((e) => e.id === block.id)).toEqual([]);
 	});
 
-	test('vertex editing, superposed vertex cleanup, and invalid entity cleanup', () => {
+	test('vertex editing, superposed vertex cleanup, and refused invalid removals', () => {
 		const store = createEditorStore();
-		const block = createDefaultEntity(AddType.normalBlock, { x: 0, y: 0 }, 60);
-		expect(block.kind).toBe('block');
-		if (block.kind !== 'block') return;
-		expect(block.params.vertices).toHaveLength(1);
-
+		const block = square({ x: 0, y: 0 }, 120);
 		store.dispatch(addEntities([block]));
-		store.dispatch(addVertex({ entityId: block.id, pos: { x: 120, y: 0 } }));
-		store.dispatch(addVertex({ entityId: block.id, pos: { x: 120, y: 120 } }));
-		store.dispatch(addVertex({ entityId: block.id, pos: { x: 0, y: 120 } }));
-
-		const afterAdd = selectLevel(store.getState()).entities.find((e) => e.id === block.id);
-		expect(afterAdd?.kind).toBe('block');
-		if (afterAdd?.kind !== 'block') return;
-		expect(afterAdd.params.vertices).toHaveLength(4);
+		expect(blockVertices(store, block.id)).toHaveLength(4);
 
 		// Move vertex 0 onto vertex 1 and clean superposed vertices
-		const v0 = afterAdd.params.vertices[0]!;
-		const v1 = afterAdd.params.vertices[1]!;
+		const [v0, v1] = block.params.vertices;
 		store.dispatch(moveVertices({
-			primaryId: v0.id,
-			primaryPos: { x: v1.x, y: v1.y },
+			primaryId: v0!.id,
+			primaryPos: { x: v1!.x, y: v1!.y },
 			otherIds: [],
 		}));
-		store.dispatch(cleanSuperposedVertices({ entityId: block.id, protectedIds: [v0.id] }));
-
+		store.dispatch(mergeRedundantVertices({ entityIds: [block.id], protectedIds: [v0!.id] }));
 		const afterClean = selectLevel(store.getState()).entities.find((e) => e.id === block.id);
-		if (afterClean?.kind !== 'block') return;
+		if (afterClean?.kind !== 'block') throw new Error('not a block');
 		expect(afterClean.params.vertices).toHaveLength(3);
-		expect(afterClean.params.vertices.some((v) => v.id === v0.id)).toBe(true);
+		expect(afterClean.params.vertices.some((v) => v.id === v0!.id)).toBe(true);
 
-		// Deleting a vertex down to < 3 and deselecting cleans up the invalid polygon
+		// Deleting a vertex down to < 3 is refused...
 		store.dispatch(setSelection([block.id]));
 		store.dispatch(removeVertices([afterClean.params.vertices[0]!.id]));
-		store.dispatch(selectAndCleanEntities([]));
+		expect(blockVertices(store, block.id)).toHaveLength(3);
+		// ...but removing all of them removes the polygon
+		store.dispatch(removeVertices(afterClean.params.vertices.map((v) => v.id)));
 		expect(selectLevel(store.getState()).entities.find((e) => e.id === block.id)).toBeUndefined();
+
+		// invalid polygons can't be added
+		const single = createDefaultEntity(AddType.normalBlock, { x: 0, y: 0 }, 60);
+		store.dispatch(addEntities([single]));
+		expect(selectLevel(store.getState()).entities.find((e) => e.id === single.id)).toBeUndefined();
 	});
 
 	test('star timings enforce 2-star >= 3-star and MAX_TIMING clamping', () => {
@@ -294,6 +343,381 @@ describe('Selection pruning & entity/vertex operations', () => {
 
 		store.dispatch(clearLevel());
 		expect(selectLevel(store.getState()).entities).toEqual([]);
+	});
+});
+
+describe('Drawing polygons', () => {
+	test('points are inserted in click order (a U drawn in outline order)', () => {
+		const { store, draftId } = startDrawing({ x: 0, y: 0 });
+		const u = [
+			{ x: 60, y: 0 }, { x: 60, y: 120 }, { x: 120, y: 120 }, { x: 120, y: 0 },
+			{ x: 180, y: 0 }, { x: 180, y: 180 }, { x: 0, y: 180 },
+		];
+		draw(store, u);
+		// nothing is in the level until it's finished
+		expect(selectLevel(store.getState()).entities).toEqual([]);
+		expect(draftVertices(store)).toEqual([{ x: 0, y: 0 }, ...u]);
+		store.dispatch(placeVertexAt({ x: 0, y: 0 })); // click the first point: finish
+		expect(store.getState().editor.mode).toBe(EditorMode.select);
+		expect(store.getState().editor.draft).toBeNull();
+		expect(blockVertices(store, draftId)).toEqual([{ x: 0, y: 0 }, ...u]);
+		expect(store.getState().editor.selectionIds).toEqual([draftId]);
+		// a whole drawing is one undo step
+		store.dispatch(editorUndo());
+		expect(selectLevel(store.getState()).entities).toEqual([]);
+	});
+
+	test('a clicked vertex becomes the anchor; continuing an existing polygon from its selected vertex', () => {
+		const store = createEditorStore({ initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
+		const block = square({ x: 0, y: 0 }, 120);
+		store.dispatch(addEntities([block]));
+		// select vertex #1 (0, 0), then draw: points go between #1 and #2
+		store.dispatch(setVertexSelection({ entityIds: [block.id], vertexIds: [block.params.vertices[0]!.id] }));
+		store.dispatch(setMode(EditorMode.addVertex));
+		store.dispatch(placeVertexAt({ x: 60, y: -60 }));
+		expect(draftVertices(store)).toEqual([
+			{ x: 0, y: 0 }, { x: 60, y: -60 }, { x: 120, y: 0 }, { x: 120, y: 120 }, { x: 0, y: 120 },
+		]);
+		// clicking (120, 120) makes it the anchor
+		store.dispatch(placeVertexAt({ x: 120, y: 120 }));
+		store.dispatch(placeVertexAt({ x: 60, y: 180 }));
+		expect(draftVertices(store)[4]).toEqual({ x: 60, y: 180 });
+		// the level is untouched until Enter
+		expect(blockVertices(store, block.id)).toHaveLength(4);
+		store.dispatch(finishDrawing());
+		expect(blockVertices(store, block.id)).toHaveLength(6);
+	});
+
+	test('a new drawing with fewer than 3 points is dropped when finished', () => {
+		const { store } = startDrawing({ x: 0, y: 0 });
+		draw(store, [{ x: 120, y: 0 }]);
+		expect(store.dispatch(finishDrawing())).toBe(true);
+		expect(selectLevel(store.getState()).entities).toEqual([]);
+		expect(store.getState().editor.mode).toBe(EditorMode.select);
+	});
+
+	test('Backspace / undo while drawing remove the last point and step the anchor back', () => {
+		const { store } = startDrawing({ x: 0, y: 0 });
+		draw(store, [{ x: 120, y: 0 }, { x: 120, y: 120 }, { x: 0, y: 120 }]);
+		store.dispatch(removeLastDrawnVertex());
+		store.dispatch(editorUndo());
+		expect(draftVertices(store)).toEqual([{ x: 0, y: 0 }, { x: 120, y: 0 }]);
+		store.dispatch(placeVertexAt({ x: 60, y: 120 }));
+		expect(draftVertices(store)[2]).toEqual({ x: 60, y: 120 });
+		// removing the only point of a new drawing ends it
+		store.dispatch(removeLastDrawnVertex());
+		store.dispatch(removeLastDrawnVertex());
+		store.dispatch(removeLastDrawnVertex());
+		expect(store.getState().editor.draft).toBeNull();
+		expect(store.getState().editor.mode).toBe(EditorMode.select);
+	});
+});
+
+describe('Redo while drawing', () => {
+	test('undo then redo restores the points and the anchor', () => {
+		const { store } = startDrawing({ x: 0, y: 0 });
+		draw(store, [{ x: 120, y: 0 }, { x: 120, y: 120 }, { x: 0, y: 120 }]);
+		const before = store.getState().editor.draft!;
+		store.dispatch(editorUndo());
+		store.dispatch(editorUndo());
+		expect(draftVertices(store)).toHaveLength(2);
+		expect(selectEditorCanRedo(store.getState())).toBe(true);
+		store.dispatch(editorRedo());
+		store.dispatch(editorRedo());
+		expect(store.getState().editor.draft!.vertices).toEqual(before.vertices);
+		expect(store.getState().editor.draft!.anchorId).toBe(before.anchorId);
+		expect(selectEditorCanRedo(store.getState())).toBe(false);
+	});
+
+	test('placing a point after undo clears redo', () => {
+		const { store } = startDrawing({ x: 0, y: 0 });
+		draw(store, [{ x: 120, y: 0 }, { x: 120, y: 120 }]);
+		store.dispatch(editorUndo());
+		draw(store, [{ x: 60, y: 120 }]);
+		store.dispatch(editorRedo());
+		expect(draftVertices(store)).toEqual([{ x: 0, y: 0 }, { x: 120, y: 0 }, { x: 60, y: 120 }]);
+	});
+
+	test('undoing the whole new drawing, then redoing, brings it back', () => {
+		const { store } = startDrawing({ x: 0, y: 0 });
+		draw(store, [{ x: 120, y: 0 }]);
+		store.dispatch(editorUndo());
+		store.dispatch(editorUndo());
+		expect(store.getState().editor.draft).toBeNull();
+		expect(store.getState().editor.mode).toBe(EditorMode.select);
+		store.dispatch(editorRedo());
+		expect(store.getState().editor.mode).toBe(EditorMode.addVertex);
+		expect(draftVertices(store)).toEqual([{ x: 0, y: 0 }]);
+		store.dispatch(editorRedo());
+		expect(draftVertices(store)).toEqual([{ x: 0, y: 0 }, { x: 120, y: 0 }]);
+	});
+
+	test('redo after finishing a shape goes through the level history', () => {
+		const { store, draftId } = startDrawing({ x: 0, y: 0 });
+		draw(store, [{ x: 120, y: 0 }, { x: 120, y: 120 }]);
+		store.dispatch(finishDrawing());
+		store.dispatch(editorUndo());
+		expect(selectLevel(store.getState()).entities).toEqual([]);
+		store.dispatch(editorRedo());
+		expect(blockVertices(store, draftId)).toHaveLength(3);
+	});
+
+	test('a pending merge (vertex dropped on its neighbour) is not rendered as invalid', () => {
+		const block = square({ x: 0, y: 0 }, 120);
+		const [v0, v1] = block.params.vertices;
+		const onNeighbour = [{ ...v0!, x: v1!.x, y: v1!.y }, ...block.params.vertices.slice(1)];
+		expect(isPolygonValid(onNeighbour)).toBe(false);
+		expect(isPolygonValidAfterMerge(onNeighbour)).toBe(true);
+		const crossing = [{ ...v0!, x: 240, y: 60 }, ...block.params.vertices.slice(1)];
+		expect(isPolygonValidAfterMerge(crossing)).toBe(false);
+	});
+});
+
+describe('Editing a polygon by double click', () => {
+	test('starts editing with new points going into the edge nearest to the click', () => {
+		const store = createEditorStore({ initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
+		const block = square({ x: 0, y: 0 }, 120);
+		store.dispatch(addEntities([block]));
+		// near the right edge (120, 0) -> (120, 120)
+		store.dispatch(startEditingPolygon(block.id, { x: 110, y: 60 }));
+		expect(store.getState().editor.mode).toBe(EditorMode.addVertex);
+		expect(store.getState().editor.selectionIds).toEqual([block.id]);
+		expect(store.getState().editor.draft?.anchorId).toBe(block.params.vertices[1]!.id);
+		store.dispatch(placeVertexAt({ x: 180, y: 60 }));
+		store.dispatch(finishDrawing());
+		expect(blockVertices(store, block.id)).toEqual([
+			{ x: 0, y: 0 }, { x: 120, y: 0 }, { x: 180, y: 60 }, { x: 120, y: 120 }, { x: 0, y: 120 },
+		]);
+	});
+
+	test('finishing without changes adds no undo step', () => {
+		const store = createEditorStore({ initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
+		const block = square({ x: 0, y: 0 }, 120);
+		store.dispatch(addEntities([block]));
+		const before = selectLevel(store.getState());
+		store.dispatch(startEditingPolygon(block.id, { x: 60, y: 0 }));
+		store.dispatch(finishDrawing());
+		expect(selectLevel(store.getState())).toBe(before);
+	});
+});
+
+describe('Polygons always stay valid', () => {
+	test('points that make the drawn path cross itself, double back or repeat are refused', () => {
+		const { store } = startDrawing({ x: 0, y: 0 });
+		draw(store, [{ x: 60, y: 0 }]);
+		// doubling back along the last edge
+		expect(getPlacement(store.getState(), { x: 30, y: 0 }).kind).toBe('blocked');
+		expect(getPlacement(store.getState(), { x: -60, y: 0 }).kind).toBe('blocked');
+		draw(store, [{ x: 120, y: 0 }]); // straight on: merged (see below)
+
+		draw(store, [{ x: 60, y: 120 }, { x: 120, y: 120 }]);
+		// (120, 120) -> (30, -60) would cross (0, 0)-(120, 0)
+		expect(getPlacement(store.getState(), { x: 30, y: -60 }).kind).toBe('blocked');
+		draw(store, [{ x: 30, y: -60 }]);
+		expect(draftVertices(store)).toHaveLength(4);
+		// repeating a point
+		expect(getPlacement(store.getState(), { x: 60, y: 120 }).kind).toBe('setAnchor');
+	});
+
+	test('a point continuing the last edge in a straight line merges the point in between', () => {
+		const { store } = startDrawing({ x: 0, y: 0 });
+		draw(store, [{ x: 60, y: 0 }, { x: 120, y: 0 }]);
+		expect(draftVertices(store)).toEqual([{ x: 0, y: 0 }, { x: 120, y: 0 }]);
+		// the reported case: (780, 600) -> (840, 480) -> (900, 360) are on one line
+		const reported = startDrawing({ x: 480, y: 240 });
+		draw(reported.store, [{ x: 960, y: 240 }, { x: 960, y: 480 }, { x: 780, y: 600 }, { x: 840, y: 480 }, { x: 900, y: 360 }]);
+		expect(draftVertices(reported.store)).toEqual([
+			{ x: 480, y: 240 }, { x: 960, y: 240 }, { x: 960, y: 480 }, { x: 780, y: 600 }, { x: 900, y: 360 },
+		]);
+		reported.store.dispatch(finishDrawing());
+		expect(blockVertices(reported.store, reported.draftId)).toHaveLength(5);
+
+		// undo brings the merged point back, redo merges it again
+		store.dispatch(editorUndo());
+		expect(draftVertices(store)).toEqual([{ x: 0, y: 0 }, { x: 60, y: 0 }]);
+		store.dispatch(editorRedo());
+		expect(draftVertices(store)).toEqual([{ x: 0, y: 0 }, { x: 120, y: 0 }]);
+	});
+
+	test('points made collinear by closing the shape are merged when finishing', () => {
+		const { store, draftId } = startDrawing({ x: 60, y: 0 });
+		// the last point (0, 0) continues straight into the first edge (0, 0) -> (60, 0) -> ...
+		draw(store, [{ x: 120, y: 0 }, { x: 120, y: 120 }, { x: 0, y: 120 }, { x: 0, y: 0 }]);
+		expect(getPlacement(store.getState(), { x: 60, y: 0 })).toMatchObject({ kind: 'close', closable: true });
+		store.dispatch(finishDrawing());
+		expect(blockVertices(store, draftId)).toHaveLength(4);
+		expect(blockVertices(store, draftId)).not.toContainEqual({ x: 60, y: 0 });
+	});
+
+	test('finishing an invalid closed shape is refused; Escape again discards it', () => {
+		const { store } = startDrawing({ x: 0, y: 0 });
+		// a Z: a valid open path, but closing it from (120, 120) back to (0, 0) crosses (120, 0)-(0, 120)
+		draw(store, [{ x: 120, y: 0 }, { x: 0, y: 120 }, { x: 120, y: 120 }]);
+		expect(draftVertices(store)).toHaveLength(4);
+		const placement = getPlacement(store.getState(), { x: 0, y: 0 });
+		expect(placement).toMatchObject({ kind: 'close', closable: false });
+		expect(store.dispatch(finishDrawing())).toBe(false);
+		expect(store.getState().editor.mode).toBe(EditorMode.addVertex);
+		expect(store.getState().editor.draft?.discardArmed).toBe(true);
+		expect(selectLevel(store.getState()).entities).toEqual([]);
+		expect(store.dispatch(finishDrawing({ discard: true }))).toBe(true);
+		expect(selectLevel(store.getState()).entities).toEqual([]);
+		expect(store.getState().editor.draft).toBeNull();
+	});
+
+	test('a drag that would make a polygon invalid is skipped, merging onto a neighbour still works', () => {
+		const store = createEditorStore({ initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
+		const block = square({ x: 0, y: 0 }, 120);
+		store.dispatch(addEntities([block]));
+		const { id } = block;
+		const [v0, v1] = block.params.vertices;
+
+		// (0, 0) -> (240, 60): crosses (120, 0)-(120, 120)
+		store.dispatch(moveVertices({ primaryId: v0!.id, primaryPos: { x: 240, y: 60 }, otherIds: [] }));
+		expect(blockVertices(store, id)[0]).toEqual({ x: 0, y: 0 });
+		// onto the line between its neighbours (0, 120) and (120, 0): allowed mid-drag, it would merge on release
+		store.dispatch(moveVertices({ primaryId: v0!.id, primaryPos: { x: 60, y: 60 }, otherIds: [] }));
+		expect(blockVertices(store, id)[0]).toEqual({ x: 60, y: 60 });
+		// a valid spot is accepted
+		store.dispatch(moveVertices({ primaryId: v0!.id, primaryPos: { x: -60, y: -60 }, otherIds: [] }));
+		expect(blockVertices(store, id)[0]).toEqual({ x: -60, y: -60 });
+		// onto its neighbour: merged on release
+		store.dispatch(moveVertices({ primaryId: v0!.id, primaryPos: { x: v1!.x, y: v1!.y }, otherIds: [] }));
+		store.dispatch(mergeRedundantVertices({ entityIds: [id], protectedIds: [v0!.id] }));
+		expect(blockVertices(store, id)).toEqual([{ x: 120, y: 0 }, { x: 120, y: 120 }, { x: 0, y: 120 }]);
+		// the resulting triangle can't merge down to 2 vertices
+		store.dispatch(moveVertices({ primaryId: v0!.id, primaryPos: { x: 120, y: 120 }, otherIds: [] }));
+		expect(blockVertices(store, id)[0]).toEqual({ x: 120, y: 0 });
+	});
+
+	test('dragging a vertex so points line up merges the redundant one on release', () => {
+		const store = createEditorStore({ initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
+		const drag = (id: string, primaryId: string, pos: { x: number; y: number }) => {
+			store.dispatch(startUndoGroup());
+			store.dispatch(moveVertices({ primaryId, primaryPos: pos, otherIds: [] }));
+			store.dispatch(mergeRedundantVertices({ entityIds: [id], protectedIds: [primaryId] }));
+			store.dispatch(stopUndoGroup());
+		};
+
+		// flattening: the dragged vertex lands on the line between its neighbours and goes away
+		const pentagon = polygon([{ x: 0, y: 0 }, { x: 120, y: 0 }, { x: 120, y: 120 }, { x: 60, y: 180 }, { x: 0, y: 120 }]);
+		store.dispatch(addEntities([pentagon]));
+		drag(pentagon.id, pentagon.params.vertices[3]!.id, { x: 60, y: 120 });
+		expect(blockVertices(store, pentagon.id)).toEqual([{ x: 0, y: 0 }, { x: 120, y: 0 }, { x: 120, y: 120 }, { x: 0, y: 120 }]);
+		// one undo restores the original
+		store.dispatch(undo());
+		expect(blockVertices(store, pentagon.id)).toHaveLength(5);
+
+		// extending an edge: the neighbour left in the middle of a straight edge goes away, the dragged vertex stays
+		const arrow = polygon([{ x: 0, y: 0 }, { x: 120, y: 0 }, { x: 180, y: 60 }, { x: 120, y: 120 }, { x: 0, y: 120 }]);
+		store.dispatch(addEntities([arrow]));
+		drag(arrow.id, arrow.params.vertices[2]!.id, { x: 240, y: 0 });
+		expect(blockVertices(store, arrow.id)).toEqual([{ x: 0, y: 0 }, { x: 240, y: 0 }, { x: 120, y: 120 }, { x: 0, y: 120 }]);
+
+		// crossing another edge is still skipped
+		const before = blockVertices(store, arrow.id);
+		drag(arrow.id, arrow.params.vertices[3]!.id, { x: 120, y: -60 });
+		expect(blockVertices(store, arrow.id)).toEqual(before);
+	});
+
+	test('removing vertices that would make a polygon invalid is refused', () => {
+		const store = createEditorStore({ initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
+		// a square can't lose 2 of its 4 vertices
+		const block = square({ x: 0, y: 0 }, 120);
+		store.dispatch(addEntities([block]));
+		const before = selectLevel(store.getState());
+		store.dispatch(removeVerticesChecked(block.params.vertices.slice(0, 2).map((v) => v.id)));
+		expect(selectLevel(store.getState())).toBe(before);
+	});
+
+	test('random edits never leave an invalid polygon in the level', () => {
+		let seed = 42;
+		const random = () => {
+			seed = (seed * 1103515245 + 12345) % 2147483648;
+			return seed / 2147483648;
+		};
+		const gridPoint = () => ({ x: Math.floor(random() * 6) * 60, y: Math.floor(random() * 6) * 60 });
+		const { store } = startDrawing({ x: 0, y: 0 });
+		for (let i = 0; i < 600; i += 1) {
+			const { draft, mode } = store.getState().editor;
+			const roll = random();
+			if (draft || mode === EditorMode.addVertex) {
+				if (roll < 0.7) store.dispatch(placeVertexAt(gridPoint()));
+				else if (roll < 0.85) store.dispatch(removeLastDrawnVertex());
+				else store.dispatch(finishDrawing({ discard: random() < 0.3 }));
+			} else {
+				const polygons = selectLevel(store.getState()).entities.filter(isPolygonEntity);
+				if (roll < 0.3 || polygons.length === 0) {
+					store.dispatch(setAddType(AddType.normalBlock));
+					store.dispatch(createEntityAt(gridPoint()));
+				} else {
+					const entity = polygons[Math.floor(random() * polygons.length)]!;
+					const v = entity.params.vertices[Math.floor(random() * entity.params.vertices.length)]!;
+					if (roll < 0.8) {
+						// like a vertex drag: one undo group, superposed vertices merged on release
+						store.dispatch(startUndoGroup());
+						store.dispatch(moveVertices({ primaryId: v.id, primaryPos: gridPoint(), otherIds: [] }));
+						store.dispatch(mergeRedundantVertices({ entityIds: [entity.id], protectedIds: [v.id] }));
+						store.dispatch(stopUndoGroup());
+					} else if (roll < 0.9) {
+						store.dispatch(removeVertices([v.id]));
+					} else {
+						store.dispatch(editorUndo());
+					}
+				}
+			}
+			for (const entity of selectLevel(store.getState()).entities) {
+				if (isPolygonEntity(entity)) expect(isPolygonValid(entity.params.vertices)).toBe(true);
+			}
+		}
+		expect(() => validateLevel(exportableLevel(selectLevel(store.getState())))).not.toThrow();
+	});
+
+	test('drawings in progress are never exported or persisted', () => {
+		const { store, draftId } = startDrawing({ x: 0, y: 0 }, true);
+		draw(store, [{ x: 120, y: 0 }]);
+		expect(exportableLevel(selectLevel(store.getState())).entities).toEqual([]);
+		expect((getStorage(levelStorageKey) as { entities: unknown[] } | null)?.entities ?? []).toEqual([]);
+
+		draw(store, [{ x: 120, y: 120 }]);
+		expect((getStorage(levelStorageKey) as { entities: unknown[] } | null)?.entities ?? []).toEqual([]);
+		store.dispatch(finishDrawing());
+		const persisted = getStorage(levelStorageKey) as { entities: unknown[] };
+		expect(persisted.entities).toHaveLength(1);
+		expect(() => validateLevel(persisted)).not.toThrow();
+		expect(blockVertices(store, draftId)).toHaveLength(3);
+	});
+
+	test('an emptied level name still autosaves and exports, with the default name', () => {
+		const store = createEditorStore({ persist: true, initialLevel: { name: 'Mine', timings: [0, 0], entities: [] } });
+		store.dispatch(setLevelName(''));
+		store.dispatch(addEntities([square({ x: 0, y: 0 }, 120)]));
+		const persisted = getStorage(levelStorageKey) as { name: string; entities: unknown[] };
+		expect(persisted.name).toBe('My level');
+		expect(persisted.entities).toHaveLength(1);
+		expect(() => validateLevel(exportableLevel(selectLevel(store.getState())))).not.toThrow();
+		// the field itself stays empty while typing
+		expect(selectLevel(store.getState()).name).toBe('');
+	});
+
+	test('a circle radius <= 0 is refused', () => {
+		const store = createEditorStore({ initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
+		const ball = createDefaultEntity(AddType.normalBall, { x: 0, y: 0 }, 60);
+		store.dispatch(addEntities([ball]));
+		store.dispatch(setEntityRadius({ id: ball.id, radius: 0 }));
+		store.dispatch(setEntityRadius({ id: ball.id, radius: Number.NaN }));
+		const after = selectLevel(store.getState()).entities.find((e) => e.id === ball.id);
+		expect(after?.kind === 'ball' ? after.params.radius : undefined).toBe(30);
+	});
+
+	test('an invalid host level is not loaded', () => {
+		const store = createEditorStore({ initialLevel: { name: 'Keep', timings: [0, 0], entities: [] } });
+		store.dispatch(loadLevelAndCenter({
+			name: 'Bad',
+			timings: [0, 0],
+			entities: [{ type: 'normal', params: { isStatic: true, vertices: [{ x: 0, y: 0 }, { x: 1, y: 0 }] } }],
+		}));
+		expect(selectLevel(store.getState()).name).toBe('Keep');
 	});
 });
 

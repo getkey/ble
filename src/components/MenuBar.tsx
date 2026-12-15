@@ -5,15 +5,13 @@ import { faRedo, faUndo } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
-import { selectCanRedo, selectCanUndo, selectLevel } from '../store/index';
+import { editorRedo, editorUndo, selectCanUndo, selectEditorCanRedo, selectLevel } from '../store/index';
 import {
-	redo,
 	set2StarsTime,
 	set3StarsTime,
 	setLevelName,
 	startUndoGroup,
 	stopUndoGroup,
-	undo,
 } from '../store/levelSlice';
 import { buttonCss } from '../utils/buttons';
 import { MAX_TIMING } from '../utils/level';
@@ -68,8 +66,10 @@ const MenuBar: FunctionComponent = () => {
 	const { t } = useTranslation();
 	const name = useEditorSelector((state) => selectLevel(state).name);
 	const timings = useEditorSelector((state) => selectLevel(state).timings);
-	const canUndo = useEditorSelector(selectCanUndo);
-	const canRedo = useEditorSelector(selectCanRedo);
+	const drawing = useEditorSelector((state) => state.editor.draft !== null);
+	// while drawing, undo/redo remove/put back the last drawn point
+	const canUndo = useEditorSelector(selectCanUndo) || drawing;
+	const canRedo = useEditorSelector(selectEditorCanRedo);
 	const dispatch = useEditorDispatch();
 
 	function on2StarsChange(value: number): void {
@@ -98,11 +98,11 @@ const MenuBar: FunctionComponent = () => {
 	}
 
 	function onUndo(): void {
-		dispatch(undo());
+		dispatch(editorUndo());
 	}
 
 	function onRedo(): void {
-		dispatch(redo());
+		dispatch(editorRedo());
 	}
 
 	return (

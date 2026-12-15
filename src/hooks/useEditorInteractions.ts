@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import type { FederatedPointerEvent } from 'pixi.js';
 import {
 	Box,
@@ -16,6 +16,7 @@ import {
 	removeFromSelection,
 	removeVertexFromSelection,
 	screenToWorld,
+	setDrawCursor,
 	setMode,
 	setPanning,
 	setPosition,
@@ -35,29 +36,37 @@ import {
 	copySelection,
 	createEntityAt,
 	cutSelection,
+	editorRedo,
+	editorUndo,
+	finishDrawing,
 	pasteFromClipboard,
+	placeVertexAt,
+	removeLastDrawnVertex,
+	startEditingPolygon,
+	removeVerticesChecked,
 	selectAndCleanEntities,
-	selectCanRedo,
-	selectCanUndo,
 	selectLevel,
 	selectSelectedEntities,
 } from '../store/index';
 import {
-	addVertex,
-	cleanSuperposedVertices,
+	mergeRedundantVertices,
 	moveEntities,
 	moveVertices,
-	redo,
 	removeEntities,
-	removeVertices,
 	startUndoGroup,
 	stopUndoGroup,
-	undo,
 } from '../store/levelSlice';
 import { EditorMode } from '../types/editor';
 import { isShortcut } from '../utils/event';
 import { snapBoxToGrid, snapToGrid } from '../utils/geom';
 import { useEditorStore } from './useEditorStore';
+
+const DOUBLE_CLICK_MS = 400;
+const DOUBLE_CLICK_DISTANCE = 6; // screen pixels
+
+function isAddMode(mode: EditorMode): boolean {
+	return mode === EditorMode.addBlock || mode === EditorMode.addVertex;
+}
 
 function isEditableTarget(target: EventTarget | null): boolean {
 	if (!(target instanceof HTMLElement)) return false;
@@ -144,20 +153,57 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 		};
 
 		const onCanvasKeyDown = (ev: KeyboardEvent) => {
+			const { editor } = store.getState();
+
+			if (ev.key === 'Enter' || ev.key === 'Escape') {
+				if (editor.mode === EditorMode.addVertex) {
+					ev.preventDefault();
+					// a second Escape after a refused finish discards the drawing
+					store.dispatch(finishDrawing({ discard: ev.key === 'Escape' && editor.draft?.discardArmed === true }));
+				} else if (editor.mode === EditorMode.addBlock) {
+					ev.preventDefault();
+					store.dispatch(setMode(EditorMode.select));
+				}
+				return;
+			}
+
 			if (ev.key !== 'Backspace' && ev.key !== 'Delete') return;
 			ev.preventDefault();
-			const { editor } = store.getState();
+			if (editor.mode === EditorMode.addVertex) {
+				// undo the last drawn point, keep drawing
+				store.dispatch(removeLastDrawnVertex());
+				return;
+			}
 			if (editor.vertexSelectionIds.length > 0) {
-				store.dispatch(removeVertices(editor.vertexSelectionIds));
+				store.dispatch(removeVerticesChecked(editor.vertexSelectionIds));
 			} else if (editor.selectionIds.length > 0) {
 				store.dispatch(removeEntities(editor.selectionIds));
 			}
 			store.dispatch(setMode(EditorMode.select));
 		};
 
+		// grid-snapped pointer position for the placement preview
+		const onCanvasPointerMove = (ev: PointerEvent) => {
+			const { editor } = store.getState();
+			if (!isAddMode(editor.mode)) {
+				if (editor.drawCursor !== null) store.dispatch(setDrawCursor(null));
+				return;
+			}
+			const posInWorld = screenToWorld(editor, {
+				x: ev.clientX - editor.renderZone.x,
+				y: ev.clientY - editor.renderZone.y,
+			});
+			store.dispatch(setDrawCursor(snapToGrid(posInWorld, editor.gridCellSize)));
+		};
+		const onCanvasPointerLeave = () => {
+			if (store.getState().editor.drawCursor !== null) store.dispatch(setDrawCursor(null));
+		};
+
 		canvas.addEventListener('wheel', onWheel, { passive: false });
 		canvas.addEventListener('pointerdown', onCanvasPointerDown);
 		canvas.addEventListener('keydown', onCanvasKeyDown);
+		canvas.addEventListener('pointermove', onCanvasPointerMove);
+		canvas.addEventListener('pointerleave', onCanvasPointerLeave);
 
 		return () => {
 			activePanCleanup?.();
@@ -166,6 +212,8 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 			canvas.removeEventListener('wheel', onWheel);
 			canvas.removeEventListener('pointerdown', onCanvasPointerDown);
 			canvas.removeEventListener('keydown', onCanvasKeyDown);
+			canvas.removeEventListener('pointermove', onCanvasPointerMove);
+			canvas.removeEventListener('pointerleave', onCanvasPointerLeave);
 		};
 	}, [canvas, store]);
 
@@ -187,12 +235,7 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 
 			if (ev.code === 'KeyZ' && isShortcut(ev)) {
 				ev.preventDefault();
-				const state = store.getState();
-				if (ev.shiftKey) {
-					if (selectCanRedo(state)) store.dispatch(redo());
-				} else if (selectCanUndo(state)) {
-					store.dispatch(undo());
-				}
+				store.dispatch(ev.shiftKey ? editorRedo() : editorUndo());
 				return;
 			}
 
@@ -258,17 +301,56 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
  */
 export function useCanvasPointerHandlers() {
 	const store = useEditorStore();
+	const lastEntityDown = useRef<{ entityId: string; time: number; x: number; y: number } | null>(null);
+
+	/** Add-mode click at a world position (snapped to the grid unless `exactPos` is given). Returns false if not in an add mode. */
+	const placeAt = useCallback((ev: FederatedPointerEvent, exactPos?: { x: number; y: number }): boolean => {
+		const { editor } = store.getState();
+		if (!isAddMode(editor.mode)) return false;
+		if (ev.button !== 0 && ev.pointerType !== 'touch') return true;
+		const pos = exactPos ?? snapToGrid(
+			screenToWorld(editor, { x: ev.global.x, y: ev.global.y }),
+			editor.gridCellSize,
+		);
+		if (editor.mode === EditorMode.addBlock) {
+			store.dispatch(createEntityAt(pos));
+		} else {
+			store.dispatch(placeVertexAt(pos));
+		}
+		return true;
+	}, [store]);
 
 	const onEntityPointerDown = useCallback((entityId: string, ev: FederatedPointerEvent) => {
-		const { editor } = store.getState();
-		if (editor.mode !== EditorMode.select) return;
 		if (ev.pointerType === 'mouse' && ev.button === 1) return;
+		const { editor } = store.getState();
+		if (isAddMode(editor.mode)) {
+			// clicking on a shape (e.g. inside the one being drawn) places a point like clicking the background
+			ev.stopPropagation();
+			placeAt(ev);
+			return;
+		}
+		if (editor.mode !== EditorMode.select) return;
 
 		ev.stopPropagation();
 
 		const entities = selectLevel(store.getState()).entities;
 		const entity = entities.find((e) => e.id === entityId);
 		if (!entity) return;
+
+		// double click on a polygon: edit its vertices
+		const now = performance.now();
+		const clientPos = { x: ev.global.x + editor.renderZone.x, y: ev.global.y + editor.renderZone.y };
+		const last = lastEntityDown.current;
+		lastEntityDown.current = { entityId, time: now, ...clientPos };
+		if (
+			isPolygonEntity(entity) && !isShortcut(ev) && last?.entityId === entityId
+			&& now - last.time < DOUBLE_CLICK_MS
+			&& Math.hypot(clientPos.x - last.x, clientPos.y - last.y) < DOUBLE_CLICK_DISTANCE
+		) {
+			lastEntityDown.current = null;
+			store.dispatch(startEditingPolygon(entityId, screenToWorld(editor, { x: ev.global.x, y: ev.global.y })));
+			return;
+		}
 
 		// Selection update
 		if (isShortcut(ev)) {
@@ -333,12 +415,23 @@ export function useCanvasPointerHandlers() {
 		document.addEventListener('pointermove', onMove);
 		document.addEventListener('pointerup', onUp);
 		document.addEventListener('pointercancel', onUp);
-	}, [store]);
+	}, [store, placeAt]);
 
 	const onVertexPointerDown = useCallback((entityId: string, vertexId: string, ev: FederatedPointerEvent) => {
-		const { editor } = store.getState();
-		if (editor.mode !== EditorMode.select) return;
 		if (ev.pointerType === 'mouse' && ev.button === 1) return;
+		const { editor } = store.getState();
+		if (isAddMode(editor.mode)) {
+			// on the drawn polygon: first vertex closes it, another one becomes the anchor;
+			// on another polygon: places a point exactly on that vertex
+			ev.stopPropagation();
+			const { draft } = store.getState().editor;
+			const entity = selectLevel(store.getState()).entities.find((e) => e.id === entityId);
+			const vertex = draft?.vertices.find((v) => v.id === vertexId)
+				?? (entity && isPolygonEntity(entity) ? entity.params.vertices.find((v) => v.id === vertexId) : undefined);
+			placeAt(ev, vertex ? { x: vertex.x, y: vertex.y } : undefined);
+			return;
+		}
+		if (editor.mode !== EditorMode.select) return;
 
 		ev.stopPropagation();
 
@@ -375,9 +468,14 @@ export function useCanvasPointerHandlers() {
 			document.removeEventListener('pointerup', onUp);
 			document.removeEventListener('pointercancel', onUp);
 			const state = store.getState();
-			store.dispatch(cleanSuperposedVertices({
-				entityId,
-				protectedIds: state.editor.vertexSelectionIds,
+			const selectedVertices = new Set(state.editor.vertexSelectionIds);
+			selectedVertices.add(vertexId);
+			const touchedIds = selectLevel(state).entities
+				.filter((e) => isPolygonEntity(e) && e.params.vertices.some((v) => selectedVertices.has(v.id)))
+				.map((e) => e.id);
+			store.dispatch(mergeRedundantVertices({
+				entityIds: touchedIds.length > 0 ? touchedIds : [entityId],
+				protectedIds: [...selectedVertices],
 			}));
 			store.dispatch(stopUndoGroup());
 		};
@@ -385,27 +483,14 @@ export function useCanvasPointerHandlers() {
 		document.addEventListener('pointermove', onMove);
 		document.addEventListener('pointerup', onUp);
 		document.addEventListener('pointercancel', onUp);
-	}, [store]);
+	}, [store, placeAt]);
 
 	const onBackgroundPointerDown = useCallback((ev: FederatedPointerEvent) => {
 		if (ev.pointerType === 'mouse' && ev.button === 1) return;
 
+		if (placeAt(ev)) return;
+
 		const { editor } = store.getState();
-
-		if (editor.mode === EditorMode.addBlock || editor.mode === EditorMode.addVertex) {
-			if (ev.button !== 0 && ev.pointerType !== 'touch') return;
-			const posInWorld = snapToGrid(
-				screenToWorld(editor, { x: ev.global.x, y: ev.global.y }),
-				editor.gridCellSize,
-			);
-			if (editor.mode === EditorMode.addBlock) {
-				store.dispatch(createEntityAt(posInWorld));
-			} else if (editor.selectionIds.length === 1) {
-				store.dispatch(addVertex({ entityId: editor.selectionIds[0]!, pos: posInWorld }));
-			}
-			return;
-		}
-
 		if (editor.mode !== EditorMode.select) return;
 
 		const startWorld = screenToWorld(editor, { x: ev.global.x, y: ev.global.y });
@@ -464,7 +549,7 @@ export function useCanvasPointerHandlers() {
 		document.addEventListener('pointermove', onMove);
 		document.addEventListener('pointerup', onUp);
 		document.addEventListener('pointercancel', onCancel);
-	}, [store]);
+	}, [store, placeAt]);
 
 	return {
 		onEntityPointerDown,

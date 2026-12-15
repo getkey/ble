@@ -21,6 +21,7 @@ import {
 	mergeRedundantVerticesInPlace,
 	isPolygonEntity,
 	type HoppiAmmo,
+	translateEntityInPlace,
 } from './geometry';
 import { doorDestinationRegex, type EditorEntity, type LevelState, type PolygonEntity, type Vertex } from './types';
 
@@ -85,12 +86,13 @@ function findEntity(level: Draft<LevelState>, id: string): Draft<EditorEntity> |
 	return level.entities.find((entity) => entity.id === id);
 }
 
-function cleanEntityInPlace(level: Draft<LevelState>, entityId: string, protectedVertexIds?: ReadonlySet<string>): void {
+/** On deselection: polygons lose redundant vertices (imported levels), texts with no copy at all are removed */
+function cleanEntityInPlace(level: Draft<LevelState>, entityId: string): void {
 	const index = level.entities.findIndex((entity) => entity.id === entityId);
 	if (index === -1) return;
 	const entity = level.entities[index]!;
 	if (isPolygonEntity(entity)) {
-		const valid = cleanPolygonInPlace(entity.params.vertices, protectedVertexIds);
+		const valid = cleanPolygonInPlace(entity.params.vertices);
 		if (!valid) {
 			level.entities.splice(index, 1);
 		}
@@ -178,16 +180,7 @@ export const levelSlice = createSlice({
 			if (dx === 0 && dy === 0) return;
 			const idSet = new Set(ids);
 			for (const entity of level.entities) {
-				if (!idSet.has(entity.id)) continue;
-				if (isPolygonEntity(entity)) {
-					for (const vertex of entity.params.vertices) {
-						vertex.x += dx;
-						vertex.y += dy;
-					}
-				} else {
-					entity.params.x += dx;
-					entity.params.y += dy;
-				}
+				if (idSet.has(entity.id)) translateEntityInPlace(entity, dx, dy);
 			}
 		}),
 		reorderEntity: groupedUndoable((level, action: PayloadAction<{ id: string; position: number }>) => {
@@ -365,11 +358,10 @@ export const levelSlice = createSlice({
 				mergeRedundantVerticesInPlace(entity.params.vertices, protectedSet);
 			}
 		}),
-		cleanEntities: groupedUndoable((level, action: PayloadAction<{ entityIds?: string[]; protectedVertexIds?: string[] }>) => {
+		cleanEntities: groupedUndoable((level, action: PayloadAction<{ entityIds?: string[] }>) => {
 			const ids = action.payload.entityIds ?? level.entities.map((e) => e.id);
-			const protectedSet = action.payload.protectedVertexIds ? new Set(action.payload.protectedVertexIds) : undefined;
 			for (const id of ids) {
-				cleanEntityInPlace(level, id, protectedSet);
+				cleanEntityInPlace(level, id);
 			}
 		}),
 	},

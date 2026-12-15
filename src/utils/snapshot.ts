@@ -246,9 +246,10 @@ export function serializeLevel(level: LevelState): SerializedLevel {
 }
 
 /**
- * The level as it may leave the editor (file, localStorage, host): polygons are cleaned the way deselecting
- * cleans them, drafts (< 3 vertices), polygons that are still invalid and empty texts are left out, and an
- * empty name becomes the default one.
+ * The level as it may leave the editor (file, localStorage, host): polygons are cleaned the way deselecting cleans
+ * them (redundant vertices, from imported levels), texts with no copy are left out, and an empty name becomes the
+ * default one. The level never holds an invalid polygon (the drawing in progress is kept outside it); one would be
+ * left out rather than make the whole level invalid.
  * Doesn't modify `level`.
  */
 export function exportableLevel(level: LevelState): SerializedLevel {

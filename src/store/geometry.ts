@@ -229,6 +229,23 @@ export function entityAsAabb(entity: EditorEntity): Box {
 	return boxFromPolygons(sat.polygons);
 }
 
+/** Moves an entity (all its vertices, or its position) by (dx, dy); works on Immer drafts too. */
+export function translateEntityInPlace(entity: EditorEntity, dx: number, dy: number): void {
+	if (isPolygonEntity(entity)) {
+		for (const vertex of entity.params.vertices) {
+			vertex.x += dx;
+			vertex.y += dy;
+		}
+	} else {
+		entity.params.x += dx;
+		entity.params.y += dy;
+	}
+}
+
+export function boxCenter(box: Box): IPoint {
+	return { x: box.pos.x + box.w / 2, y: box.pos.y + box.h / 2 };
+}
+
 export function selectionAsAabb(entities: ReadonlyArray<EditorEntity>): Box {
 	const { topLeft, bottomRight } = entities
 		.map(entityAsAabb)
@@ -382,9 +399,12 @@ export function cleanAlignedVerticesInPlace(vertices: Vertex[]): void {
 	}
 }
 
-export function cleanPolygonInPlace(vertices: Vertex[], protectedIds?: ReadonlySet<string>): boolean {
-	cleanSuperposedVerticesInPlace(vertices, protectedIds);
-	cleanAlignedVerticesInPlace(vertices);
+/**
+ * Merges redundant vertices (polygons from imported levels can have some), and tells whether a polygon is left.
+ * The editor's own edits never leave any: see mergeRedundantVertices.
+ */
+export function cleanPolygonInPlace(vertices: Vertex[]): boolean {
+	mergeRedundantVerticesInPlace(vertices);
 	return vertices.length >= 3 && polygonArea(vertices) > 0;
 }
 

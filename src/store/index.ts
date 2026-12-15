@@ -10,7 +10,6 @@ import type IPoint from '../types/point';
 import { validateLevel, withClampedTimings } from '../utils/level';
 import { pointSegmentDistanceSquared, snapToGrid } from '../utils/geom';
 import { editorToast } from '../utils/toast';
-import { centerEntities, getBounds } from '../utils/levelBounds';
 import { deserializePrefab, serializePrefab } from '../utils/serialization';
 import { deserializeEntity, deserializeLevel, exportableLevel, serializeEntity } from '../utils/snapshot';
 import { getStorage, setStorage } from '../utils/storage';
@@ -34,12 +33,15 @@ import editorReducer, {
 	type EditorSliceState,
 } from './editorSlice';
 import {
+	boxCenter,
 	createDefaultEntity,
 	closedDrawing,
 	isPolygonEntity,
 	isPolygonValid,
 	placeInDrawing,
 	resolveDrawAnchor,
+	selectionAsAabb,
+	translateEntityInPlace,
 	verticesWithInserted,
 } from './geometry';
 import levelReducer, {
@@ -264,13 +266,7 @@ export function loadLevelAndCenter(rawLevel: Record<string, unknown>) {
 		const levelState = deserializeLevel(clamped);
 		dispatch(loadLevel(levelState));
 		if (levelState.entities.length > 0) {
-			const { top, right, bottom, left } = getBounds(levelState.entities);
-			if (Number.isFinite(left) && Number.isFinite(right) && Number.isFinite(top) && Number.isFinite(bottom)) {
-				dispatch(setPosition({
-					x: left + (right - left) / 2,
-					y: top + (bottom - top) / 2,
-				}));
-			}
+			dispatch(setPosition(boxCenter(selectionAsAabb(levelState.entities))));
 		}
 	};
 }
@@ -545,17 +541,15 @@ export function pasteFromClipboard(clipboardContent: string) {
 		void deserializePrefab(clipboardContent.trim())
 			.then((prefab) => {
 				const { editor } = getState();
+				const entities = prefab.map((entity) => deserializeEntity(entity as unknown as Record<string, unknown>));
 				// around the view centre, moved by whole grid cells: what was on the grid stays on it (centring on a
 				// grid point put copies an odd number of cells wide half a cell off)
-				const { top, right, bottom, left } = getBounds(prefab);
-				const copiedCenter = { x: (left + right) / 2, y: (top + bottom) / 2 };
+				const copiedCenter = boxCenter(selectionAsAabb(entities));
 				const offset = snapToGrid(
 					{ x: editor.position.x - copiedCenter.x, y: editor.position.y - copiedCenter.y },
 					editor.gridCellSize,
 				);
-				const target = { x: copiedCenter.x + offset.x, y: copiedCenter.y + offset.y };
-				const centered = centerEntities(prefab, target) as Array<Record<string, unknown>>;
-				const entities = centered.map(deserializeEntity);
+				for (const entity of entities) translateEntityInPlace(entity, offset.x, offset.y);
 				dispatch(addEntities(entities));
 				dispatch(selectAndCleanEntities(entities.map((e) => e.id)));
 			})

@@ -14,8 +14,8 @@ import { selectColor } from '../config';
 import { buttonCss, visuallyHiddenCss } from '../utils/buttons';
 import { hexToString } from '../utils/color';
 import { toFilename } from '../utils/io';
-import { InvalidLevelError, validateLevel, withClampedTimings } from '../utils/level';
-import { deserializeLevel, exportableLevel } from '../utils/snapshot';
+import { InvalidLevelError } from '../utils/level';
+import { exportValidLevel, parseLevel } from '../utils/snapshot';
 
 const FilePicker = styled.label`
 	${buttonCss};
@@ -41,20 +41,20 @@ const LoadSave: FunctionComponent = () => {
 	const dispatch = useEditorDispatch();
 	const { onTest: hostOnTest, onUpload: hostOnUpload } = useEditorHost();
 
-	function prepareSnapshot(): SerializedLevel {
-		// drafts and invalid entities are left out (the level being edited isn't touched)
-		return exportableLevel(selectLevel(store.getState()));
+	/** The level as it leaves the editor, or null (after telling the user why) if it's invalid */
+	function validSnapshot(): SerializedLevel | null {
+		try {
+			return exportValidLevel(selectLevel(store.getState()));
+		} catch (err) {
+			console.error(err);
+			alert(t('alert_invalid_elements', { error: err instanceof Error ? err.message : JSON.stringify(err) }));
+			return null;
+		}
 	}
 
 	function onSave(): void {
-		const snapshot = prepareSnapshot();
-
-		try {
-			validateLevel(snapshot);
-		} catch (err) {
-			alert(t('alert_invalid_elements', { error: err instanceof Error ? err.message : JSON.stringify(err) }));
-			return;
-		}
+		const snapshot = validSnapshot();
+		if (snapshot === null) return;
 
 		const level = selectLevel(store.getState());
 		const filename = toFilename(level.name, 'json');
@@ -73,11 +73,7 @@ const LoadSave: FunctionComponent = () => {
 			if (ev_.target === null) return;
 
 			try {
-				const raw = JSON.parse(ev_.target.result as string) as Record<string, unknown>;
-				const clamped = withClampedTimings(raw);
-				validateLevel(clamped);
-				const levelState = deserializeLevel(clamped);
-				dispatch(replaceLevel(levelState));
+				dispatch(replaceLevel(parseLevel(JSON.parse(ev_.target.result as string))));
 			} catch (err) {
 				console.error(err);
 				alert(err instanceof InvalidLevelError
@@ -90,17 +86,8 @@ const LoadSave: FunctionComponent = () => {
 	}
 
 	function sendLevelToHost(handler: (level: SerializedLevel) => void): void {
-		const snapshot = prepareSnapshot();
-
-		try {
-			validateLevel(snapshot);
-		} catch (err) {
-			console.error(err);
-			alert(t('alert_invalid_elements', { error: err instanceof Error ? err.message : JSON.stringify(err) }));
-			return;
-		}
-
-		handler(snapshot);
+		const snapshot = validSnapshot();
+		if (snapshot !== null) handler(snapshot);
 	}
 
 	return (

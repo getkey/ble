@@ -3,7 +3,7 @@ import { nanoid } from 'nanoid';
 import { DEFAULT_LEVEL_NAME } from '../config';
 import { AmmoType, BlockType } from '../types/entity';
 import type { Align, SerializedEntity, SerializedLevel } from '../types/snapshot';
-import { clampTiming } from './level';
+import { clampTiming, validateLevel, withClampedTimings } from './level';
 import { cleanPolygonInPlace, isFiniteHoppiParams, isPolygonValid } from '../store/geometry';
 import type { EditorEntity, LevelState, Vertex } from '../store/types';
 
@@ -267,4 +267,21 @@ export function exportableLevel(level: LevelState): SerializedLevel {
 	}
 	// the name field can be emptied while typing; the validator requires one
 	return serializeLevel({ ...level, name: level.name === '' ? DEFAULT_LEVEL_NAME : level.name, entities });
+}
+
+/**
+ * A level from outside the editor (file, localStorage, host): timings clamped, validated, then made editable.
+ * Throws an InvalidLevelError listing every problem if it's invalid.
+ */
+export function parseLevel(raw: unknown): LevelState {
+	const clamped = withClampedTimings(raw);
+	validateLevel(clamped);
+	return deserializeLevel(clamped as Record<string, unknown>);
+}
+
+/** exportableLevel, validated: throws an InvalidLevelError if something in it is still invalid */
+export function exportValidLevel(level: LevelState): SerializedLevel {
+	const snapshot = exportableLevel(level);
+	validateLevel(snapshot);
+	return snapshot;
 }

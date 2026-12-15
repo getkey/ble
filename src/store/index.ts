@@ -7,11 +7,10 @@ import { editorI18n } from '../i18n';
 import sampleLevel from '../sampleLevel.json';
 import { EditorMode } from '../types/editor';
 import type IPoint from '../types/point';
-import { validateLevel, withClampedTimings } from '../utils/level';
 import { pointSegmentDistanceSquared, snapToGrid } from '../utils/geom';
 import { editorToast } from '../utils/toast';
 import { deserializePrefab, serializePrefab } from '../utils/serialization';
-import { deserializeEntity, deserializeLevel, exportableLevel, serializeEntity } from '../utils/snapshot';
+import { deserializeEntity, deserializeLevel, exportValidLevel, parseLevel, serializeEntity } from '../utils/snapshot';
 import { getStorage, setStorage } from '../utils/storage';
 import editorReducer, {
 	createInitialEditorSliceState,
@@ -147,10 +146,8 @@ export function createEditorStore(options?: {
 			lastLevel = level;
 			// only ever persist a valid level: drafts are left out, and if something is still invalid the
 			// last valid save is kept
-			const snapshot = exportableLevel(level);
 			try {
-				validateLevel(snapshot);
-				setStorage(levelStorageKey, snapshot);
+				setStorage(levelStorageKey, exportValidLevel(level));
 			} catch (err) {
 				console.warn('Not persisting an invalid level', err);
 			}
@@ -181,24 +178,24 @@ export type EditorStore = ReturnType<typeof createEditorStore>;
 export type EditorDispatch = EditorStore['dispatch'];
 
 function loadInitialLevelFromStorage(): LevelState {
-	let initialRaw: Record<string, unknown> = sampleLevel as Record<string, unknown>;
+	let stored: unknown = null;
 	try {
-		const storageLevel = withClampedTimings(getStorage(levelStorageKey));
-		if (storageLevel !== null && typeof storageLevel === 'object') {
-			try {
-				validateLevel(storageLevel);
-				initialRaw = storageLevel as Record<string, unknown>;
-			} catch {
-				if (window.confirm(editorI18n.t('confirm_corrupted_level'))) {
-					const blob = new Blob([JSON.stringify(storageLevel)], { type: 'application/json; charset=utf-8' });
-					saveAs(blob, 'invalid-level.json');
-				}
-			}
-		}
+		stored = getStorage(levelStorageKey);
 	} catch (err) {
 		alert(editorI18n.t('alert_invalid_level', { error: err instanceof Error ? err.message : String(err) }));
 	}
-	return deserializeLevel(initialRaw);
+	if (stored !== null && typeof stored === 'object') {
+		try {
+			return parseLevel(stored);
+		} catch (err) {
+			console.warn('The saved level is invalid', err);
+			if (window.confirm(editorI18n.t('confirm_corrupted_level'))) {
+				const blob = new Blob([JSON.stringify(stored)], { type: 'application/json; charset=utf-8' });
+				saveAs(blob, 'invalid-level.json');
+			}
+		}
+	}
+	return deserializeLevel(sampleLevel as Record<string, unknown>);
 }
 
 /** A broken saved value must not stop the editor from starting: fall back to the default */
@@ -255,15 +252,14 @@ export const selectAvailableModes = createSelector(
 
 export function loadLevelAndCenter(rawLevel: Record<string, unknown>) {
 	return (dispatch: EditorDispatch) => {
-		const clamped = withClampedTimings(rawLevel);
+		let levelState: LevelState;
 		try {
-			validateLevel(clamped);
+			levelState = parseLevel(rawLevel);
 		} catch (err) {
 			console.error(err);
 			editorToast.error(editorI18n.t('alert_invalid_level', { error: err instanceof Error ? err.message : String(err) }));
 			return;
 		}
-		const levelState = deserializeLevel(clamped);
 		dispatch(loadLevel(levelState));
 		if (levelState.entities.length > 0) {
 			dispatch(setPosition(boxCenter(selectionAsAabb(levelState.entities))));

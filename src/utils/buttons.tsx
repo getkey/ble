@@ -1,4 +1,5 @@
 import { css } from '@emotion/react';
+import styled from '@emotion/styled';
 
 import { darkSlateGray, primaryColor, selectColor } from '../config';
 import { cssRgb, darkerRgb, hexToString } from './color';
@@ -75,4 +76,9 @@ export const primaryButtonCss = css`
 	border-color: ${accentColorStr};
 	color: ${accentColorStr};
 	box-shadow: 0 0 5px ${accentColorShadowStr}, inset 0 0 5px ${accentColorShadowStr};
+`;
+
+/** The editor's standard button */
+export const Button = styled.button`
+	${buttonCss}
 `;

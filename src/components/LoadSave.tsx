@@ -10,7 +10,7 @@ import { selectLevel } from '../store/index';
 import { replaceLevel } from '../store/levelSlice';
 import type { SerializedLevel } from '../types/snapshot';
 import { selectColor } from '../config';
-import { buttonCss, visuallyHiddenCss } from '../utils/buttons';
+import { Button, buttonCss, visuallyHiddenCss } from '../utils/buttons';
 import { hexToString } from '../utils/color';
 import { downloadBlob } from '../utils/download';
 import { toFilename } from '../utils/io';
@@ -31,9 +31,6 @@ const FilePicker = styled.label`
 	}
 `;
 
-const Button = styled.button`
-	${buttonCss};
-`;
 
 const LoadSave: FunctionComponent = () => {
 	const { t } = useTranslation();

@@ -5,16 +5,15 @@ import { faRedo, faUndo } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
+import { useUndoGroupHandlers } from '../hooks/useUndoGroupHandlers';
 import { editorRedo, editorUndo, selectCanUndo, selectEditorCanRedo, selectLevel } from '../store/index';
 import {
 	orderStarTimings,
 	set2StarsTime,
 	set3StarsTime,
 	setLevelName,
-	startUndoGroup,
-	stopUndoGroup,
 } from '../store/levelSlice';
-import { buttonCss } from '../utils/buttons';
+import { Button } from '../utils/buttons';
 import { MAX_TIMING } from '../utils/level';
 import HomeButton from './HomeButton';
 import LoadSave from './LoadSave';
@@ -59,9 +58,6 @@ const Text = styled.span`
 	display: table-cell;
 `;
 
-const Button = styled.button`
-	${buttonCss};
-`;
 
 const MenuBar: FunctionComponent = () => {
 	const { t } = useTranslation();
@@ -83,25 +79,22 @@ const MenuBar: FunctionComponent = () => {
 		dispatch(setLevelName(ev.target.value));
 	}
 
-	function onNameFocus(): void {
-		dispatch(startUndoGroup());
-	}
+	const undoGroup = useUndoGroupHandlers();
+	const onNameFocus = undoGroup.onFocus;
 	function onNameBlur(ev: FocusEvent<HTMLInputElement>): void {
-		dispatch(stopUndoGroup());
+		undoGroup.onBlur();
 		ev.target.reportValidity();
 	}
 
-	function onStarFocus(): void {
-		dispatch(startUndoGroup());
-	}
+	const onStarFocus = undoGroup.onFocus;
 	// in the same undo step as the typing
 	function on2StarsBlur(): void {
 		dispatch(orderStarTimings('2stars'));
-		dispatch(stopUndoGroup());
+		undoGroup.onBlur();
 	}
 	function on3StarsBlur(): void {
 		dispatch(orderStarTimings('3stars'));
-		dispatch(stopUndoGroup());
+		undoGroup.onBlur();
 	}
 
 	function onUndo(): void {

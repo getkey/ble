@@ -1,16 +1,12 @@
 import React, { type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
-import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSoap } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
 import { clearLevel } from '../store/levelSlice';
-import { buttonCss } from '../utils/buttons';
+import { Button } from '../utils/buttons';
 
-const Button = styled.button`
-	${buttonCss}
-`;
 
 const ClearButton: FunctionComponent = () => {
 	const { t } = useTranslation();

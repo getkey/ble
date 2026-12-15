@@ -6,19 +6,17 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faAlignLeft, faLanguage, faTextHeight, faTrashAlt } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
+import { useUndoGroupHandlers } from '../hooks/useUndoGroupHandlers';
 import {
 	removeTextLang,
 	setTextAlign,
 	setTextCopy,
 	setTextFontSize,
-	startUndoGroup,
-	stopUndoGroup,
 } from '../store/levelSlice';
 import type { TextEntity } from '../store/types';
 import type { Align } from '../types/snapshot';
 import DangerButton from './DangerButton';
-import InfiniteRange from './InfiniteRange';
-import NumberInput from './NumberInput';
+import NumberWithSlider from './NumberWithSlider';
 
 const ALIGN_OPTIONS: readonly Align[] = ['left', 'center', 'right', 'justify'];
 const ALL_LANGUAGE_CODES = languages.getAllCodes();
@@ -39,10 +37,6 @@ const LanguageRow = styled.div`
 
 const LangLabel = styled.label`
 	text-align: end;
-`;
-
-const SizeInput = styled(NumberInput)`
-	width: 6ex;
 `;
 
 type Props = {
@@ -67,12 +61,7 @@ const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 		dispatch(setTextCopy({ id: entityId, lang: code, text: ev.target.value }));
 	};
 
-	function onFocus(): void {
-		dispatch(startUndoGroup());
-	}
-	function onBlur(): void {
-		dispatch(stopUndoGroup());
-	}
+	const { onFocus, onBlur } = useUndoGroupHandlers();
 
 	const unusedLanguages = ALL_LANGUAGE_CODES.filter((code) => params.copy[code] === undefined);
 	const languageToAdd = pickedLanguage !== null && params.copy[pickedLanguage] === undefined
@@ -158,27 +147,13 @@ const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 					))}
 				</select>
 			</label>
-			<label>
-				<FontAwesomeIcon icon={faTextHeight} />
-				&#32;
-				{t('param_size')}
-				&#32;
-				<SizeInput
-					value={params.fontSize}
-					min={1}
-					step={1}
-					onChange={onChangeFontSize}
-					onFocus={onFocus}
-					onBlur={onBlur}
-				/>
-			</label>
-			<InfiniteRange
+			<NumberWithSlider
+				icon={faTextHeight}
+				label={t('param_size')}
 				value={params.fontSize}
 				min={1}
 				step={1}
 				onChange={onChangeFontSize}
-				onFocus={onFocus}
-				onBlur={onBlur}
 			/>
 		</Fragment>
 	);

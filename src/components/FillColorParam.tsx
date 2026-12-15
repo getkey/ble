@@ -5,7 +5,8 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPalette } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
-import { setEntityFillColor, startUndoGroup, stopUndoGroup } from '../store/levelSlice';
+import { useUndoGroupHandlers } from '../hooks/useUndoGroupHandlers';
+import { setEntityFillColor } from '../store/levelSlice';
 import { hexToString, stringToHex } from '../utils/color';
 
 const Container = styled.div`
@@ -26,12 +27,7 @@ const FillColorParam: FunctionComponent<Props> = ({ entityId, fillColor }) => {
 		dispatch(setEntityFillColor({ id: entityId, fillColor: stringToHex(ev.target.value) }));
 	};
 
-	function onFocus(): void {
-		dispatch(startUndoGroup());
-	}
-	function onBlur(): void {
-		dispatch(stopUndoGroup());
-	}
+	const { onFocus, onBlur } = useUndoGroupHandlers();
 
 	return (
 		<Container>

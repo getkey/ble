@@ -4,7 +4,8 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLink } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
-import { setDoorDestination, startUndoGroup, stopUndoGroup } from '../store/levelSlice';
+import { useUndoGroupHandlers } from '../hooks/useUndoGroupHandlers';
+import { setDoorDestination } from '../store/levelSlice';
 import { doorDestinationRegex } from '../store/types';
 
 type Props = {
@@ -36,12 +37,11 @@ const DestinationParam: FunctionComponent<Props> = ({ entityId, destination: pro
 	};
 
 	// typing the destination is one undo step, like the other fields
-	const onFocus = (): void => {
-		dispatch(startUndoGroup());
-	};
+	const undoGroup = useUndoGroupHandlers();
+	const onFocus = undoGroup.onFocus;
 
 	const onBlur = (ev: FocusEvent<HTMLInputElement>): void => {
-		dispatch(stopUndoGroup());
+		undoGroup.onBlur();
 		const valid = ev.target.checkValidity();
 		if (!valid) {
 			ev.target.setCustomValidity(t('destination_validation'));

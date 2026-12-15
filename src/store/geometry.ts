@@ -2,7 +2,7 @@ import { nanoid } from 'nanoid';
 import { makeCCW, quickDecomp } from 'poly-decomp';
 import { Box, Circle, Polygon, Vector } from 'sat';
 
-import { addTypeToBlock, blockAliases } from '../aliases';
+import { addTypeToBlock } from '../aliases';
 import { doorHeight, doorWidth, hoppiSize } from '../config';
 import { AddType, AmmoType, ballAddTypes, blockAddTypes, BlockType } from '../types/entity';
 import type IPoint from '../types/point';
@@ -14,7 +14,6 @@ import type {
 	EditorEntity,
 	FiniteHoppiParams,
 	HoppiEntity,
-	InfiniteHoppiParams,
 	PaintEntity,
 	PolygonEntity,
 	SelectionBox,
@@ -23,10 +22,6 @@ import type {
 
 export function isPolygonEntity(entity: EditorEntity): entity is PolygonEntity {
 	return entity.kind === 'block' || entity.kind === 'paint';
-}
-
-export function isInfiniteHoppiParams(params: HoppiEntity['params']): params is InfiniteHoppiParams {
-	return 'infiniteAmmo' in params;
 }
 
 export function isFiniteHoppiParams(params: HoppiEntity['params']): params is FiniteHoppiParams {
@@ -63,23 +58,6 @@ export function entityLabelKey(entity: EditorEntity): string {
 			return 'entity_text';
 		case 'paint':
 			return 'entity_paint';
-	}
-}
-
-export function entityDisplayName(entity: EditorEntity): string {
-	switch (entity.kind) {
-		case 'block':
-			return `${blockAliases[entity.type]} polygon`;
-		case 'ball':
-			return `${blockAliases[entity.type]} circle`;
-		case 'door':
-			return 'Door';
-		case 'hoppi':
-			return 'Hoppi';
-		case 'text':
-			return 'Text';
-		case 'paint':
-			return 'Paint';
 	}
 }
 

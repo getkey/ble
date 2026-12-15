@@ -14,3 +14,6 @@ export const hoppiSize = 40;
 
 export const levelStorageKey = 'level';
 export const gridCellSizeStorageKey = 'gridCellSize';
+
+/** A level's name when it has none (new, or emptied: the level format needs one) */
+export const DEFAULT_LEVEL_NAME = 'My level';

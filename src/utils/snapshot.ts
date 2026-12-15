@@ -1,12 +1,12 @@
 import { nanoid } from 'nanoid';
 
+import { DEFAULT_LEVEL_NAME } from '../config';
 import { AmmoType, BlockType } from '../types/entity';
 import type { Align, SerializedEntity, SerializedLevel } from '../types/snapshot';
 import { clampTiming } from './level';
 import { cleanPolygonInPlace, isFiniteHoppiParams, isPolygonValid } from '../store/geometry';
 import type { EditorEntity, LevelState, Vertex } from '../store/types';
 
-export const DEFAULT_LEVEL_NAME = 'My level';
 
 function makeVertices(raw: ReadonlyArray<{ x: number; y: number }>): Vertex[] {
 	return raw.map(({ x, y }) => ({ id: nanoid(), x, y }));
@@ -230,7 +230,7 @@ export function deserializeLevel(snapshot: Record<string, unknown>): LevelState 
 	const rawEntities = Array.isArray(snapshot.entities) ? (snapshot.entities as Array<Record<string, unknown>>) : [];
 	const rawTimings = Array.isArray(snapshot.timings) ? (snapshot.timings as number[]) : [0, 0];
 	return {
-		name: typeof snapshot.name === 'string' ? snapshot.name : 'My level',
+		name: typeof snapshot.name === 'string' ? snapshot.name : DEFAULT_LEVEL_NAME,
 		timings: [clampTiming(rawTimings[0] ?? 0), clampTiming(rawTimings[1] ?? 0)],
 		entities: rawEntities.map(deserializeEntity),
 	};

@@ -9,6 +9,7 @@ import {
 } from '@reduxjs/toolkit';
 import { createHistoryAdapter, type HistoryState } from 'history-adapter/redux';
 
+import { DEFAULT_LEVEL_NAME } from '../config';
 import { AmmoType } from '../types/entity';
 import type IPoint from '../types/point';
 import type { Align } from '../types/snapshot';
@@ -30,7 +31,7 @@ export type LevelSliceState = HistoryState<LevelState> & {
 };
 
 const emptyLevel: LevelState = {
-	name: 'My level',
+	name: DEFAULT_LEVEL_NAME,
 	timings: [0, 0],
 	entities: [],
 };
@@ -138,11 +139,11 @@ export const levelSlice = createSlice({
 			level.entities = action.payload.entities;
 		}),
 		clearLevel: groupedUndoableVoid((level) => {
-			if (level.entities.length === 0 && level.name === 'My level' && level.timings[0] === 0 && level.timings[1] === 0) {
+			if (level.entities.length === 0 && level.name === DEFAULT_LEVEL_NAME && level.timings[0] === 0 && level.timings[1] === 0) {
 				return;
 			}
 			level.entities = [];
-			level.name = 'My level';
+			level.name = DEFAULT_LEVEL_NAME;
 			level.timings = [0, 0];
 		}),
 		setLevelName: groupedUndoable((level, action: PayloadAction<string>) => {

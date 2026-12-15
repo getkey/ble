@@ -253,10 +253,6 @@ export const editorSlice = createSlice({
 				state.vertexSelectionIds = state.vertexSelectionIds.filter((id) => !vSet.has(id));
 			}
 		},
-		clearSelection(state) {
-			state.selectionIds = [];
-			state.vertexSelectionIds = [];
-		},
 		setVertexSelection(state, action: PayloadAction<{ entityIds: string[]; vertexIds: string[] }>) {
 			const eSet = new Set(state.selectionIds);
 			for (const id of action.payload.entityIds) eSet.add(id);
@@ -273,9 +269,6 @@ export const editorSlice = createSlice({
 		},
 		removeVertexFromSelection(state, action: PayloadAction<string>) {
 			state.vertexSelectionIds = state.vertexSelectionIds.filter((id) => id !== action.payload);
-		},
-		clearVertexSelection(state) {
-			state.vertexSelectionIds = [];
 		},
 		pruneSelection(state, action: PayloadAction<{ validEntityIds: string[]; validVertexIds: string[] }>) {
 			const validE = new Set(action.payload.validEntityIds);
@@ -343,11 +336,9 @@ export const {
 	setSelection,
 	addToSelection,
 	removeFromSelection,
-	clearSelection,
 	setVertexSelection,
 	addVertexToSelection,
 	removeVertexFromSelection,
-	clearVertexSelection,
 	pruneSelection,
 } = editorSlice.actions;
 

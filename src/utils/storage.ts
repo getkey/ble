@@ -52,9 +52,3 @@ export function setStorage(key: string, value: unknown): void {
 		fakeStorage.setItem(fullKey, val);
 	}
 }
-
-export function initialSetStorage(key: string, defaultValue: unknown): void {
-	if (getStorage(key)) return;
-
-	setStorage(key, defaultValue);
-}

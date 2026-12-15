@@ -47,7 +47,6 @@ import {
 	selectCanRedo,
 	selectCanUndo,
 	selectLevel,
-	selectSelectedEntities,
 	createEntityAt,
 	selectAndCleanEntities,
 } from './index';

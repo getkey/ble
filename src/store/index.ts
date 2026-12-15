@@ -1,5 +1,6 @@
 import { configureStore, createListenerMiddleware, createSelector, type Middleware } from '@reduxjs/toolkit';
 import { saveAs } from 'file-saver';
+import { nanoid } from 'nanoid';
 import { toast } from 'react-toastify';
 
 import { gridCellSizeStorageKey, levelStorageKey } from '../config';
@@ -8,19 +9,38 @@ import sampleLevel from '../sampleLevel.json';
 import { EditorMode } from '../types/editor';
 import type IPoint from '../types/point';
 import { validateLevel, withClampedTimings } from '../utils/level';
+import { pointSegmentDistanceSquared } from '../utils/geom';
 import { centerEntities, getBounds } from '../utils/levelBounds';
 import { deserializePrefab, serializePrefab } from '../utils/serialization';
-import { deserializeEntity, deserializeLevel, serializeEntity, serializeLevel } from '../utils/snapshot';
+import { deserializeEntity, deserializeLevel, exportableLevel, serializeEntity } from '../utils/snapshot';
 import { getStorage, setStorage } from '../utils/storage';
 import editorReducer, {
 	createInitialEditorSliceState,
+	abandonDraft,
+	armDiscard,
+	draftPlace,
+	draftPop,
+	draftRedo,
+	restoreAbandonedDraft,
+	draftSetAnchor,
+	endDraft,
 	pruneSelection,
 	setMode,
 	setPosition,
 	setSelection,
+	startDraft,
+	type DrawDraft,
 	type EditorSliceState,
 } from './editorSlice';
-import { createDefaultEntity, isPolygonEntity } from './geometry';
+import {
+	createDefaultEntity,
+	closedDrawing,
+	isPolygonEntity,
+	isPolygonValid,
+	placeInDrawing,
+	resolveDrawAnchor,
+	verticesWithInserted,
+} from './geometry';
 import levelReducer, {
 	addEntities,
 	cleanEntities,
@@ -28,9 +48,13 @@ import levelReducer, {
 	levelHistorySelectors,
 	loadLevel,
 	removeEntities,
+	removeVertices,
+	commitPolygon,
+	redo,
+	undo,
 	type LevelSliceState,
 } from './levelSlice';
-import type { EditorEntity, LevelState } from './types';
+import type { EditorEntity, LevelState, PolygonEntity, Vertex } from './types';
 
 export type EditorRootState = {
 	level: LevelSliceState;
@@ -97,7 +121,15 @@ export function createEditorStore(options?: {
 			const { level, editor } = store.getState();
 			if (level.present !== lastLevel) {
 				lastLevel = level.present;
-				setStorage(levelStorageKey, serializeLevel(lastLevel));
+				// only ever persist a valid level: drafts are left out, and if something is still invalid the
+				// last valid save is kept
+				const snapshot = exportableLevel(lastLevel);
+				try {
+					validateLevel(snapshot);
+					setStorage(levelStorageKey, snapshot);
+				} catch (err) {
+					console.warn('Not persisting an invalid level', err);
+				}
 			}
 			if (editor.gridCellSize !== lastGrid) {
 				lastGrid = editor.gridCellSize;
@@ -168,9 +200,9 @@ export const selectSelectedEntities = createSelector(
 );
 
 export const selectAvailableModes = createSelector(
-	[selectSelectedEntities],
-	(selected): EditorMode[] =>
-		selected.length === 1 && isPolygonEntity(selected[0]!) ? ALL_MODES : MODES_WITHOUT_ADD_VERTEX,
+	[selectSelectedEntities, (state: EditorRootState) => state.editor.draft !== null],
+	(selected, drawing): EditorMode[] =>
+		drawing || (selected.length === 1 && isPolygonEntity(selected[0]!)) ? ALL_MODES : MODES_WITHOUT_ADD_VERTEX,
 );
 
 // Composite actions / thunks
@@ -178,6 +210,13 @@ export const selectAvailableModes = createSelector(
 export function loadLevelAndCenter(rawLevel: Record<string, unknown>) {
 	return (dispatch: EditorDispatch) => {
 		const clamped = withClampedTimings(rawLevel);
+		try {
+			validateLevel(clamped);
+		} catch (err) {
+			console.error(err);
+			toast.error(editorI18n.t('alert_invalid_level', { error: err instanceof Error ? err.message : String(err) }));
+			return;
+		}
 		const levelState = deserializeLevel(clamped);
 		dispatch(loadLevel(levelState));
 		if (levelState.entities.length > 0) {
@@ -196,10 +235,230 @@ export function createEntityAt(pos: IPoint) {
 	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
 		const { editor } = getState();
 		const entity = createDefaultEntity(editor.addType, pos, editor.gridCellSize);
-		dispatch(addEntities([entity]));
-		dispatch(setSelection([entity.id]));
 		if (isPolygonEntity(entity)) {
+			// polygons are drawn outside the level and only added once valid (finishDrawing)
+			dispatch(selectAndCleanEntities([]));
 			dispatch(setMode(EditorMode.addVertex));
+			dispatch(startDraft({
+				entityId: entity.id,
+				entity,
+				vertices: entity.params.vertices,
+				anchorId: entity.params.vertices[0]!.id,
+			}));
+			return;
+		}
+		dispatch(addEntities([entity]));
+		dispatch(selectAndCleanEntities([entity.id]));
+	};
+}
+
+/** The single selected polygon, if any (the one addVertex mode starts drawing into). */
+export function selectDrawTarget(state: EditorRootState): PolygonEntity | undefined {
+	const selected = selectSelectedEntities(state);
+	if (selected.length !== 1) return undefined;
+	const entity = selected[0]!;
+	return isPolygonEntity(entity) ? entity : undefined;
+}
+
+/** The drawing in progress, or the one the first addVertex click would start on the selected polygon. */
+export function draftOrPending(
+	draft: DrawDraft | null,
+	target: PolygonEntity | undefined,
+	vertexSelectionIds: ReadonlyArray<string>,
+): Omit<DrawDraft, 'discardArmed' | 'undoStack' | 'redoStack'> | undefined {
+	if (draft) return draft;
+	if (!target) return undefined;
+	const { vertices } = target.params;
+	return {
+		entityId: target.id,
+		entity: null,
+		vertices,
+		anchorId: resolveDrawAnchor(vertices, null, vertexSelectionIds)!,
+	};
+}
+
+export type Placement =
+	/** adds a point; `closedValid` is whether the shape would also be valid closed */
+	| { kind: 'place'; candidate: Vertex[]; closedValid: boolean }
+	/** refused: the drawn path would cross itself, double back or repeat a point */
+	| { kind: 'blocked'; candidate: Vertex[] }
+	/** on the anchor's successor (the first point of a new polygon): finishes; refused if `closable` is false */
+	| { kind: 'close'; vertexId: string; closable: boolean }
+	| { kind: 'setAnchor'; vertexId: string }
+	| { kind: 'none' };
+
+/** What clicking at `pos` (already snapped) would do to the drawing. */
+export function computePlacement(draft: Omit<DrawDraft, 'discardArmed' | 'undoStack' | 'redoStack'> | undefined, pos: IPoint): Placement {
+	if (!draft) return { kind: 'none' };
+	const { vertices, anchorId } = draft;
+	const anchorIndex = vertices.findIndex((v) => v.id === anchorId);
+	const hitIndex = vertices.findIndex((v) => v.x === pos.x && v.y === pos.y);
+	if (hitIndex !== -1) {
+		const hit = vertices[hitIndex]!;
+		if (hit.id === anchorId) return { kind: 'none' };
+		if (vertices.length >= 3 && hitIndex === (anchorIndex + 1) % vertices.length) {
+			return { kind: 'close', vertexId: hit.id, closable: isPolygonValid(closedDrawing(vertices)) };
+		}
+		return { kind: 'setAnchor', vertexId: hit.id };
+	}
+	const placed = placeInDrawing(vertices, anchorId, { id: '__candidate__', x: pos.x, y: pos.y });
+	if (!placed) return { kind: 'blocked', candidate: verticesWithInserted(vertices, anchorId, pos, '__candidate__') };
+	return { kind: 'place', candidate: placed, closedValid: isPolygonValid(closedDrawing(placed)) };
+}
+
+export function getPlacement(state: EditorRootState, pos: IPoint): Placement {
+	const { editor } = state;
+	return computePlacement(draftOrPending(editor.draft, selectDrawTarget(state), editor.vertexSelectionIds), pos);
+}
+
+/** Starts drawing into the selected polygon if in addVertex mode and nothing is being drawn yet. */
+function ensureDraft() {
+	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
+		const state = getState();
+		if (state.editor.draft || state.editor.mode !== EditorMode.addVertex) return;
+		const pending = draftOrPending(null, selectDrawTarget(state), state.editor.vertexSelectionIds);
+		if (pending) dispatch(startDraft(pending));
+	};
+}
+
+/**
+ * Double-click on a polygon: selects it and starts editing its vertices (addVertex mode), new points going
+ * into the edge nearest to `pos` (world coordinates).
+ */
+export function startEditingPolygon(entityId: string, pos: IPoint) {
+	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
+		const entity = selectLevel(getState()).entities.find((e) => e.id === entityId);
+		if (!entity || !isPolygonEntity(entity)) return;
+		const { vertices } = entity.params;
+		let anchor = vertices.at(-1)!;
+		let nearest = Infinity;
+		vertices.forEach((vertex, i) => {
+			const distance = pointSegmentDistanceSquared(vertex, vertices[(i + 1) % vertices.length]!, pos);
+			if (distance < nearest) {
+				nearest = distance;
+				anchor = vertex;
+			}
+		});
+		dispatch(selectAndCleanEntities([entityId]));
+		dispatch(setMode(EditorMode.addVertex));
+		dispatch(startDraft({ entityId, entity: null, vertices, anchorId: anchor.id }));
+	};
+}
+
+/**
+ * Ends the drawing: commits it if the closed shape is valid, drops it if it has fewer than 3 points, and
+ * otherwise refuses (returns false, with a toast) unless `discard` is set. Then back to select mode.
+ */
+export function finishDrawing(options?: { discard?: boolean; nextMode?: EditorMode }) {
+	return (dispatch: EditorDispatch, getState: () => EditorRootState): boolean => {
+		const { draft } = getState().editor;
+		const nextMode = options?.nextMode ?? EditorMode.select;
+		if (!draft) {
+			dispatch(setMode(nextMode));
+			return true;
+		}
+		const closed = closedDrawing(draft.vertices);
+		if (isPolygonValid(closed)) {
+			const existing = selectLevel(getState()).entities.find((e) => e.id === draft.entityId);
+			const unchanged = !draft.entity && existing && isPolygonEntity(existing)
+				&& existing.params.vertices.length === closed.length
+				&& existing.params.vertices.every((v, i) => v.id === closed[i]!.id && v.x === closed[i]!.x && v.y === closed[i]!.y);
+			if (!unchanged) {
+				dispatch(commitPolygon({ entityId: draft.entityId, vertices: closed, entity: draft.entity ?? undefined }));
+			}
+			dispatch(endDraft());
+			dispatch(setSelection([draft.entityId]));
+		} else if (draft.vertices.length < 3 && draft.entity) {
+			dispatch(endDraft());
+		} else if (options?.discard) {
+			dispatch(endDraft());
+		} else {
+			dispatch(armDiscard());
+			toast.error(editorI18n.t('toast_shape_invalid'), { autoClose: 4000 });
+			return false;
+		}
+		dispatch(setMode(nextMode));
+		return true;
+	};
+}
+
+/** addVertex-mode click at `pos` (snapped): add a point after the anchor, move the anchor, or finish. */
+export function placeVertexAt(pos: IPoint) {
+	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
+		dispatch(ensureDraft());
+		const placement = getPlacement(getState(), pos);
+		switch (placement.kind) {
+			case 'close':
+				dispatch(finishDrawing());
+				return;
+			case 'setAnchor':
+				dispatch(draftSetAnchor(placement.vertexId));
+				return;
+			case 'place':
+				dispatch(draftPlace({ id: nanoid(), x: pos.x, y: pos.y }));
+				return;
+			default:
+		}
+	};
+}
+
+/** Backspace / undo while drawing: removes the last drawn point. Removing a new polygon's only point ends it. */
+export function removeLastDrawnVertex() {
+	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
+		dispatch(ensureDraft());
+		const { draft } = getState().editor;
+		if (!draft) return;
+		if (draft.undoStack.length === 0 && draft.vertices.length <= 1 && draft.entity) {
+			// ends the drawing, but redo can bring it back
+			dispatch(abandonDraft());
+			return;
+		}
+		if (draft.undoStack.length === 0 && draft.vertices.length <= 3 && !draft.entity) {
+			toast.error(editorI18n.t('toast_cannot_remove_vertex'), { autoClose: 3000 });
+			return;
+		}
+		dispatch(draftPop());
+	};
+}
+
+/** Undo, except while drawing, where it removes the last drawn point. */
+export function editorUndo() {
+	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
+		const state = getState();
+		if (state.editor.draft) {
+			dispatch(removeLastDrawnVertex());
+		} else if (selectCanUndo(state)) {
+			dispatch(undo());
+		}
+	};
+}
+
+/** Redo; while drawing, puts back the last point undo removed (or the drawing undo emptied). */
+export function editorRedo() {
+	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
+		const state = getState();
+		if (state.editor.draft) {
+			dispatch(draftRedo());
+		} else if (state.editor.abandonedDraft) {
+			dispatch(restoreAbandonedDraft());
+		} else if (selectCanRedo(state)) {
+			dispatch(redo());
+		}
+	};
+}
+
+export const selectEditorCanRedo = (state: EditorRootState): boolean => (state.editor.draft
+	? state.editor.draft.redoStack.length > 0
+	: state.editor.abandonedDraft !== null || selectCanRedo(state));
+
+/** removeVertices that tells the user when it was refused because a shape would become invalid. */
+export function removeVerticesChecked(ids: string[]) {
+	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
+		if (ids.length === 0) return;
+		const before = selectLevel(getState());
+		dispatch(removeVertices(ids));
+		if (selectLevel(getState()) === before) {
+			toast.error(editorI18n.t('toast_cannot_remove_vertex'), { autoClose: 3000 });
 		}
 	};
 }
@@ -251,7 +510,7 @@ export function pasteFromClipboard(clipboardContent: string) {
 				const centered = centerEntities(prefab, gridSnappedCenter) as Array<Record<string, unknown>>;
 				const entities = centered.map(deserializeEntity);
 				dispatch(addEntities(entities));
-				dispatch(setSelection(entities.map((e) => e.id)));
+				dispatch(selectAndCleanEntities(entities.map((e) => e.id)));
 			})
 			.catch((err) => {
 				console.error('Couldn\'t paste prefab.', err);

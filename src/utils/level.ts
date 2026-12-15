@@ -6,6 +6,7 @@ import initWasm, {
 	polygonIsSimple as wasmPolygonIsSimple,
 	polygonArea as wasmPolygonArea,
 	canBeDecomposed as wasmCanBeDecomposed,
+	polygonProblem as wasmPolygonProblem,
 	type InitInput,
 	type SyncInitInput,
 } from '../generated/level/level';
@@ -92,4 +93,9 @@ export function polygonArea(vertices: ReadonlyArray<IPoint>): number {
 // whether the game's physics engine can split it into convex pieces
 export function canBeDecomposed(vertices: ReadonlyArray<IPoint>): boolean {
 	return wasmCanBeDecomposed(flatten(vertices));
+}
+
+/** The first validator rule the polygon breaks (same message as validateLevel), or undefined. Ignores the vertex count. */
+export function polygonProblem(vertices: ReadonlyArray<IPoint>): string | undefined {
+	return wasmPolygonProblem(flatten(vertices));
 }

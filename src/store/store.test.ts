@@ -55,6 +55,7 @@ import {
 	set2StarsTime,
 	set3StarsTime,
 	setDoorDestination,
+	setEntityRadius,
 	setHoppiMagazineString,
 	setHoppiMode,
 	setLevelName,
@@ -685,6 +686,28 @@ describe('Polygons always stay valid', () => {
 		expect(persisted.entities).toHaveLength(1);
 		expect(() => validateLevel(persisted)).not.toThrow();
 		expect(blockVertices(store, draftId)).toHaveLength(3);
+	});
+
+	test('an emptied level name still autosaves and exports, with the default name', () => {
+		const store = createEditorStore({ persist: true, initialLevel: { name: 'Mine', timings: [0, 0], entities: [] } });
+		store.dispatch(setLevelName(''));
+		store.dispatch(addEntities([square({ x: 0, y: 0 }, 120)]));
+		const persisted = getStorage(levelStorageKey) as { name: string; entities: unknown[] };
+		expect(persisted.name).toBe('My level');
+		expect(persisted.entities).toHaveLength(1);
+		expect(() => validateLevel(exportableLevel(selectLevel(store.getState())))).not.toThrow();
+		// the field itself stays empty while typing
+		expect(selectLevel(store.getState()).name).toBe('');
+	});
+
+	test('a circle radius <= 0 is refused', () => {
+		const store = createEditorStore({ initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
+		const ball = createDefaultEntity(AddType.normalBall, { x: 0, y: 0 }, 60);
+		store.dispatch(addEntities([ball]));
+		store.dispatch(setEntityRadius({ id: ball.id, radius: 0 }));
+		store.dispatch(setEntityRadius({ id: ball.id, radius: Number.NaN }));
+		const after = selectLevel(store.getState()).entities.find((e) => e.id === ball.id);
+		expect(after?.kind === 'ball' ? after.params.radius : undefined).toBe(30);
 	});
 
 	test('an invalid host level is not loaded', () => {

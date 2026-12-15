@@ -213,6 +213,8 @@ export const levelSlice = createSlice({
 		setEntityRadius: groupedUndoable((level, action: PayloadAction<{ id: string; radius: number }>) => {
 			const entity = findEntity(level, action.payload.id);
 			if (!entity || entity.kind !== 'ball') return;
+			// the validator requires a radius > 0
+			if (!Number.isFinite(action.payload.radius) || action.payload.radius <= 0) return;
 			entity.params.radius = action.payload.radius;
 		}),
 		setEntityFillColor: groupedUndoable((level, action: PayloadAction<{ id: string; fillColor: number }>) => {

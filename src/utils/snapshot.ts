@@ -6,6 +6,8 @@ import { clampTiming } from './level';
 import { cleanPolygonInPlace, isFiniteHoppiParams, isPolygonValid } from '../store/geometry';
 import type { EditorEntity, LevelState, Vertex } from '../store/types';
 
+export const DEFAULT_LEVEL_NAME = 'My level';
+
 function makeVertices(raw: ReadonlyArray<{ x: number; y: number }>): Vertex[] {
 	return raw.map(({ x, y }) => ({ id: nanoid(), x, y }));
 }
@@ -245,7 +247,8 @@ export function serializeLevel(level: LevelState): SerializedLevel {
 
 /**
  * The level as it may leave the editor (file, localStorage, host): polygons are cleaned the way deselecting
- * cleans them, and drafts (< 3 vertices), polygons that are still invalid and empty texts are left out.
+ * cleans them, drafts (< 3 vertices), polygons that are still invalid and empty texts are left out, and an
+ * empty name becomes the default one.
  * Doesn't modify `level`.
  */
 export function exportableLevel(level: LevelState): SerializedLevel {
@@ -261,5 +264,6 @@ export function exportableLevel(level: LevelState): SerializedLevel {
 			entities.push(entity);
 		}
 	}
-	return serializeLevel({ ...level, entities });
+	// the name field can be emptied while typing; the validator requires one
+	return serializeLevel({ ...level, name: level.name === '' ? DEFAULT_LEVEL_NAME : level.name, entities });
 }

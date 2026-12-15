@@ -1,7 +1,6 @@
 import React, { Fragment, type ChangeEvent, type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
-import { saveAs } from 'file-saver';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faFolderOpen, faPlay, faSave, faUpload } from '@fortawesome/free-solid-svg-icons';
 
@@ -13,6 +12,7 @@ import type { SerializedLevel } from '../types/snapshot';
 import { selectColor } from '../config';
 import { buttonCss, visuallyHiddenCss } from '../utils/buttons';
 import { hexToString } from '../utils/color';
+import { downloadBlob } from '../utils/download';
 import { toFilename } from '../utils/io';
 import { InvalidLevelError } from '../utils/level';
 import { exportValidLevel, parseLevel } from '../utils/snapshot';
@@ -61,7 +61,7 @@ const LoadSave: FunctionComponent = () => {
 		const snapshotStr = JSON.stringify(snapshot, null, '\t') + '\n';
 
 		const blob = new Blob([snapshotStr], { type: 'application/json; charset=utf-8' });
-		saveAs(blob, filename);
+		downloadBlob(blob, filename);
 	}
 
 	function onLoad(ev: ChangeEvent<HTMLInputElement>): void {

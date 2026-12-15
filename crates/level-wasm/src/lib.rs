@@ -1,7 +1,7 @@
 //! The level crate for the editor. Documents cross as JSON strings, polygons as flat `[x0, y0, x1, y1…]` arrays;
 //! src/utils/level.ts wraps this with the API bombhopperio-level-tools had.
 
-use level::{Issue, Point, geom};
+use level::{Issue, Point, decomp, geom};
 use serde::Serialize;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -78,6 +78,25 @@ pub fn can_be_decomposed(coordinates: &[f64]) -> bool {
 	geom::can_be_decomposed(&points(coordinates))
 }
 
+/// The convex pieces matter-js (and so the game) splits the polygon into, made counter-clockwise first, as
+/// `[n0, x, y…(n0 vertices), n1, x, y…]`; empty if it can't be split.
+#[wasm_bindgen]
+#[must_use]
+pub fn decompose(coordinates: &[f64]) -> Vec<f64> {
+	let mut vertices = points(coordinates);
+	if vertices.len() < 3 {
+		return Vec::new();
+	}
+	decomp::make_ccw(&mut vertices);
+	let mut flat = Vec::new();
+	for piece in decomp::quick_decomp(&vertices) {
+		#[expect(clippy::cast_precision_loss, reason = "a piece has a handful of vertices")]
+		flat.push(piece.len() as f64);
+		flat.extend(piece.iter().flat_map(|point| [point.x, point.y]));
+	}
+	flat
+}
+
 /// The first rule the polygon breaks (the validator's message), or `undefined` if it is valid.
 /// Doesn't check the vertex count: the validator requires at least 3.
 #[wasm_bindgen(js_name = polygonProblem)]
@@ -89,6 +108,19 @@ pub fn polygon_problem(coordinates: &[f64]) -> Option<String> {
 #[cfg(test)]
 mod tests {
 	use super::*;
+
+	#[test]
+	fn decomposes() {
+		// a square is one piece, made counter-clockwise
+		let square = decompose(&[0.0, 0.0, 0.0, 10.0, 10.0, 10.0, 10.0, 0.0]);
+		assert_eq!(square[0], 4.0);
+		assert_eq!(square.len(), 1 + 8);
+		// an L is two pieces of 4 vertices
+		let l = decompose(&[0.0, 0.0, 20.0, 0.0, 20.0, 10.0, 10.0, 10.0, 10.0, 20.0, 0.0, 20.0]);
+		assert_eq!(l.len(), 2 * (1 + 8));
+		assert_eq!((l[0], l[9]), (4.0, 4.0));
+		assert_eq!(decompose(&[0.0, 0.0, 1.0, 1.0]), [] as [f64; 0]);
+	}
 
 	#[test]
 	fn verdicts() {

@@ -1,5 +1,4 @@
 import { configureStore, createSelector, type Middleware } from '@reduxjs/toolkit';
-import { saveAs } from 'file-saver';
 import { nanoid } from 'nanoid';
 
 import { gridCellSizeStorageKey, levelStorageKey } from '../config';
@@ -7,6 +6,7 @@ import { editorI18n } from '../i18n';
 import sampleLevel from '../sampleLevel.json';
 import { EditorMode } from '../types/editor';
 import type IPoint from '../types/point';
+import { downloadBlob } from '../utils/download';
 import { pointSegmentDistanceSquared, snapToGrid } from '../utils/geom';
 import { editorToast } from '../utils/toast';
 import { deserializePrefab, serializePrefab } from '../utils/serialization';
@@ -191,7 +191,7 @@ function loadInitialLevelFromStorage(): LevelState {
 			console.warn('The saved level is invalid', err);
 			if (window.confirm(editorI18n.t('confirm_corrupted_level'))) {
 				const blob = new Blob([JSON.stringify(stored)], { type: 'application/json; charset=utf-8' });
-				saveAs(blob, 'invalid-level.json');
+				downloadBlob(blob, 'invalid-level.json');
 			}
 		}
 	}

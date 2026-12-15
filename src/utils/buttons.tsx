@@ -1,24 +1,19 @@
 import { css } from '@emotion/react';
-import { color } from 'd3-color';
 
 import { darkSlateGray, primaryColor, selectColor } from '../config';
-import { hexToString } from './color';
+import { cssRgb, darkerRgb, hexToString } from './color';
 
 const accentColorStr = hexToString(selectColor);
 
-const accentColorShadow = color(hexToString(selectColor))!;
-accentColorShadow.opacity = 0.8;
-const accentColorShadowStr = accentColorShadow.formatRgb();
+const accentColorShadowStr = cssRgb(selectColor, 0.8);
 
 const darkSlateGrayStr = hexToString(darkSlateGray);
 
-const primaryColorShadow = color(hexToString(primaryColor))!;
-primaryColorShadow.opacity = 0.3;
-const primaryColorShadowStr = primaryColorShadow.formatRgb();
+const primaryColorShadowStr = cssRgb(primaryColor, 0.3);
 
 // has to be darkened to look good against a clear background
-const primaryColorDarkStr = color(hexToString(primaryColor))!.darker(0.75).formatRgb();
-const primaryColorDarkerStr = color(hexToString(primaryColor))!.darker(2).formatRgb();
+const primaryColorDarkStr = cssRgb(darkerRgb(primaryColor, 0.75));
+const primaryColorDarkerStr = cssRgb(darkerRgb(primaryColor, 2));
 
 /** The keyboard focus, for anything focusable (browsers show it for keyboard use, not clicks) */
 export const focusRingCss = css`

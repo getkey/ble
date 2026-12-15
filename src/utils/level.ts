@@ -4,6 +4,7 @@ import initWasm, {
 	validateLevel as wasmValidateLevel,
 	validatePrefab as wasmValidatePrefab,
 	polygonArea as wasmPolygonArea,
+	decompose as wasmDecompose,
 	polygonProblem as wasmPolygonProblem,
 	type InitInput,
 	type SyncInitInput,
@@ -88,4 +89,18 @@ export function polygonArea(vertices: ReadonlyArray<IPoint>): number {
 /** The first validator rule the polygon breaks (same message as validateLevel), or undefined. Ignores the vertex count. */
 export function polygonProblem(vertices: ReadonlyArray<IPoint>): string | undefined {
 	return wasmPolygonProblem(flatten(vertices));
+}
+
+/** The convex pieces the game splits the polygon into (counter-clockwise); none if it can't be split */
+export function decompose(vertices: ReadonlyArray<IPoint>): IPoint[][] {
+	const flat = wasmDecompose(flatten(vertices));
+	const pieces: IPoint[][] = [];
+	for (let i = 0; i < flat.length;) {
+		const count = flat[i]!;
+		const piece: IPoint[] = [];
+		for (let v = 0; v < count; v += 1) piece.push({ x: flat[i + 1 + 2 * v]!, y: flat[i + 2 + 2 * v]! });
+		pieces.push(piece);
+		i += 1 + 2 * count;
+	}
+	return pieces;
 }

@@ -1,5 +1,4 @@
 import { nanoid } from 'nanoid';
-import { makeCCW, quickDecomp } from 'poly-decomp';
 import { Box, Circle, Polygon, Vector } from 'sat';
 
 import { addTypeToBlock } from '../aliases';
@@ -7,7 +6,7 @@ import { doorHeight, doorWidth, hoppiSize } from '../config';
 import { AddType, AmmoType, ballAddTypes, blockAddTypes, BlockType } from '../types/entity';
 import type IPoint from '../types/point';
 import { boxFromPolygons, pointsAligned } from '../utils/geom';
-import { polygonArea, polygonProblem } from '../utils/level';
+import { decompose, polygonArea, polygonProblem } from '../utils/level';
 import type {
 	BallEntity,
 	BlockEntity,
@@ -137,13 +136,9 @@ export function isOpenPathAcceptable(vertices: ReadonlyArray<Vertex>, anchorId: 
 
 
 export function verticesAsSatPolygons(vertices: ReadonlyArray<IPoint>): Polygon[] {
-	if (vertices.length < 3) return [];
-	const polygon = vertices.map(({ x, y }): [number, number] => [x, y]);
-	makeCCW(polygon);
-	const polygons = quickDecomp(polygon);
-	return polygons.map((p) => new Polygon(
+	return decompose(vertices).map((piece) => new Polygon(
 		new Vector(),
-		p.map(([x, y]) => new Vector(x, y)),
+		piece.map(({ x, y }) => new Vector(x, y)),
 	));
 }
 

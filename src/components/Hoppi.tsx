@@ -1,27 +1,13 @@
 import React, { useCallback, type FunctionComponent } from 'react';
-import { lab } from 'd3-color';
-import { interpolateLab } from 'd3-interpolate';
 import type { FederatedPointerEvent, Graphics } from 'pixi.js';
 
 import { darkSlateGray, eyeColor, hoppiColor, hoppiSize, lineWidth } from '../config';
-import { hexToString, stringToHex } from '../utils/color';
+import { brighterLab, mixLab } from '../utils/color';
 import { useEntityCursor } from '../hooks/useEntityCursor';
 import './pixiExtend';
 
-const bodyLineColor = stringToHex(
-	lab(hexToString(hoppiColor))
-		.brighter(0.1)
-		.formatHex(),
-);
-
-const bodyFillColor = stringToHex(
-	lab(
-		interpolateLab(
-			hexToString(hoppiColor),
-			hexToString(darkSlateGray),
-		)(0.4),
-	).formatHex(),
-);
+const bodyLineColor = brighterLab(hoppiColor, 0.1);
+const bodyFillColor = mixLab(hoppiColor, darkSlateGray, 0.4);
 
 type Props = {
 	x: number;

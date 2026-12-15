@@ -8,7 +8,6 @@ import { AddType, AmmoType, ballAddTypes, blockAddTypes, BlockType } from '../ty
 import type IPoint from '../types/point';
 import { boxFromPolygons, pointsAligned } from '../utils/geom';
 import { polygonArea, polygonProblem } from '../utils/level';
-import { reverse } from '../utils/string';
 import type {
 	BallEntity,
 	BlockEntity,
@@ -32,6 +31,14 @@ export function isInfiniteHoppiParams(params: HoppiEntity['params']): params is 
 
 export function isFiniteHoppiParams(params: HoppiEntity['params']): params is FiniteHoppiParams {
 	return 'magazine' in params;
+}
+
+/** Hoppi's ammo as the editor shows it: infinite of one kind, or a magazine in firing order (first shot first) */
+export type HoppiAmmo = { infinite: AmmoType } | { magazine: AmmoType[] };
+
+export function hoppiAmmo(params: HoppiEntity['params']): HoppiAmmo {
+	// the level stores the magazine with the next shot last
+	return isFiniteHoppiParams(params) ? { magazine: [...params.magazine].reverse() } : { infinite: params.infiniteAmmo };
 }
 
 const BLOCK_TYPE_TO_KEY_PART: Record<BlockType, string> = {
@@ -275,38 +282,12 @@ export function selectionBoxAsSat(selectionBox: SelectionBox | null): Polygon | 
 	).toPolygon();
 }
 
-export function magazineToString(magazine: ReadonlyArray<AmmoType>): string {
-	const mag = magazine
-		.map((ammo) => {
-			switch (ammo) {
-				case AmmoType.grenade:
-					return 'g';
-				case AmmoType.bullet:
-					return 'b';
-				case AmmoType.empty:
-					return 'e';
-			}
-		})
-		.join('');
-	return reverse(mag);
-}
-
-export function magazineFromString(str: string): AmmoType[] {
-	return reverse(str).split('').map((char) => {
-		switch (char) {
-			case 'g':
-			case 'G':
-				return AmmoType.grenade;
-			case 'b':
-			case 'B':
-				return AmmoType.bullet;
-			case 'e':
-			case 'E':
-				return AmmoType.empty;
-			default:
-				throw new Error('Invalid character');
-		}
-	});
+/** Moves `from` so that it ends up before what was at `to` (an insertion point, 0..length) */
+export function moveSlot<T>(slots: readonly T[], from: number, to: number): T[] {
+	const next = [...slots];
+	const [slot] = next.splice(from, 1);
+	next.splice(to > from ? to - 1 : to, 0, slot!);
+	return next;
 }
 
 /**

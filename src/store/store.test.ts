@@ -16,7 +16,14 @@ import {
 	setSelection,
 	setVertexSelection,
 } from './editorSlice';
-import { createDefaultEntity, isPolygonEntity, isPolygonValid, isPolygonValidAfterMerge } from './geometry';
+import {
+	createDefaultEntity,
+	hoppiAmmo,
+	isPolygonEntity,
+	isPolygonValid,
+	isPolygonValidAfterMerge,
+	moveSlot,
+} from './geometry';
 import type { BlockEntity } from './types';
 import { levelStorageKey } from '../config';
 import { exportableLevel } from '../utils/snapshot';
@@ -56,8 +63,7 @@ import {
 	set3StarsTime,
 	setDoorDestination,
 	setEntityRadius,
-	setHoppiMagazineString,
-	setHoppiMode,
+	setHoppiAmmo,
 	setLevelName,
 	setTextCopy,
 	startUndoGroup,
@@ -308,6 +314,48 @@ describe('Selection pruning & entity/vertex operations', () => {
 		expect(selectLevel(store.getState()).timings[0]).toBe(MAX_TIMING);
 	});
 
+	test('hoppi ammo: modes, limited start, firing order, undo', () => {
+		const store = createEditorStore({ initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
+		const hoppi = createDefaultEntity(AddType.player, { x: 0, y: 0 }, 60);
+		store.dispatch(addEntities([hoppi]));
+		const params = () => {
+			const entity = selectLevel(store.getState()).entities.find((e) => e.id === hoppi.id);
+			if (entity?.kind !== 'hoppi') throw new Error('no hoppi');
+			return entity.params;
+		};
+
+		store.dispatch(setHoppiAmmo({ id: hoppi.id, ammo: { infinite: AmmoType.grenade } }));
+		expect(hoppiAmmo(params())).toEqual({ infinite: AmmoType.grenade });
+		// an empty slot can't be infinite ammo
+		store.dispatch(setHoppiAmmo({ id: hoppi.id, ammo: { infinite: AmmoType.empty } }));
+		expect(hoppiAmmo(params())).toEqual({ infinite: AmmoType.grenade });
+
+		const magazine = [AmmoType.bullet, AmmoType.grenade, AmmoType.empty, AmmoType.bullet];
+		store.dispatch(setHoppiAmmo({ id: hoppi.id, ammo: { magazine } }));
+		expect(hoppiAmmo(params())).toEqual({ magazine });
+		expect(params()).toMatchObject({ magazine: [...magazine].reverse() });
+		expect(() => validateLevel(exportableLevel(selectLevel(store.getState())))).not.toThrow();
+
+		// switching to infinite drops the magazine; one undo brings it back
+		store.dispatch(setHoppiAmmo({ id: hoppi.id, ammo: { infinite: AmmoType.bullet } }));
+		expect(hoppiAmmo(params())).toEqual({ infinite: AmmoType.bullet });
+		store.dispatch(editorUndo());
+		expect(hoppiAmmo(params())).toEqual({ magazine });
+
+		// a magazine with no shots is allowed
+		store.dispatch(setHoppiAmmo({ id: hoppi.id, ammo: { magazine: [] } }));
+		expect(hoppiAmmo(params())).toEqual({ magazine: [] });
+		expect(() => validateLevel(exportableLevel(selectLevel(store.getState())))).not.toThrow();
+	});
+
+	test('moveSlot moves a slot to an insertion point', () => {
+		expect(moveSlot(['a', 'b', 'c', 'd'], 0, 4)).toEqual(['b', 'c', 'd', 'a']);
+		expect(moveSlot(['a', 'b', 'c', 'd'], 3, 0)).toEqual(['d', 'a', 'b', 'c']);
+		expect(moveSlot(['a', 'b', 'c', 'd'], 1, 3)).toEqual(['a', 'c', 'b', 'd']);
+		expect(moveSlot(['a', 'b', 'c', 'd'], 2, 1)).toEqual(['a', 'c', 'b', 'd']);
+		expect(moveSlot(['a', 'b', 'c', 'd'], 1, 1)).toEqual(['a', 'b', 'c', 'd']);
+	});
+
 	test('hoppi magazine, door destination, text cleanup, reorder, and clearLevel', () => {
 		const store = createEditorStore();
 		const hoppi = createDefaultEntity(AddType.player, { x: 0, y: 0 }, 60);
@@ -315,10 +363,9 @@ describe('Selection pruning & entity/vertex operations', () => {
 		const text = createDefaultEntity(AddType.text, { x: 200, y: 0 }, 60);
 
 		store.dispatch(addEntities([hoppi, door, text]));
-		store.dispatch(setHoppiMode({ id: hoppi.id, mode: 'finite' }));
-		store.dispatch(setHoppiMagazineString({ id: hoppi.id, str: 'gbe' }));
+		store.dispatch(setHoppiAmmo({ id: hoppi.id, ammo: { magazine: [AmmoType.grenade, AmmoType.bullet, AmmoType.empty] } }));
 		const updatedHoppi = selectLevel(store.getState()).entities.find((e) => e.id === hoppi.id);
-		// Magazine is stored in stack order (last element is fired first, so 'gbe' -> [empty, bullet, grenade])
+		// Magazine is stored in stack order (last element is fired first, so firing order g, b, e -> [empty, bullet, grenade])
 		expect(updatedHoppi?.kind === 'hoppi' && 'magazine' in updatedHoppi.params ? updatedHoppi.params.magazine : null)
 			.toEqual([AmmoType.empty, AmmoType.bullet, AmmoType.grenade]);
 

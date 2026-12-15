@@ -18,10 +18,8 @@ import {
 	isPolygonValid,
 	isPolygonValidAfterMerge,
 	mergeRedundantVerticesInPlace,
-	isFiniteHoppiParams,
-	isInfiniteHoppiParams,
 	isPolygonEntity,
-	magazineFromString,
+	type HoppiAmmo,
 } from './geometry';
 import { doorDestinationRegex, type EditorEntity, type LevelState, type PolygonEntity, type Vertex } from './types';
 
@@ -244,25 +242,18 @@ export const levelSlice = createSlice({
 			if (matches === null || matches.length < 2) return;
 			entity.params.destination = matches[1];
 		}),
-		setHoppiMode: groupedUndoable((level, action: PayloadAction<{ id: string; mode: 'infinite' | 'finite' }>) => {
+		/** `ammo.magazine` is in firing order (first shot first); the level stores it the other way round */
+		setHoppiAmmo: groupedUndoable((level, action: PayloadAction<{ id: string; ammo: HoppiAmmo }>) => {
 			const entity = findEntity(level, action.payload.id);
 			if (!entity || entity.kind !== 'hoppi') return;
 			const { isStatic, angle, x, y } = entity.params;
-			if (action.payload.mode === 'infinite' && !isInfiniteHoppiParams(entity.params)) {
-				entity.params = { isStatic, angle, x, y, infiniteAmmo: AmmoType.bullet };
-			} else if (action.payload.mode === 'finite' && !isFiniteHoppiParams(entity.params)) {
-				entity.params = { isStatic, angle, x, y, magazine: [AmmoType.bullet] };
+			const { ammo } = action.payload;
+			if ('infinite' in ammo) {
+				if (ammo.infinite === AmmoType.empty) return;
+				entity.params = { isStatic, angle, x, y, infiniteAmmo: ammo.infinite };
+			} else {
+				entity.params = { isStatic, angle, x, y, magazine: [...ammo.magazine].reverse() };
 			}
-		}),
-		setHoppiInfiniteAmmo: groupedUndoable((level, action: PayloadAction<{ id: string; ammo: AmmoType }>) => {
-			const entity = findEntity(level, action.payload.id);
-			if (!entity || entity.kind !== 'hoppi' || !isInfiniteHoppiParams(entity.params)) return;
-			entity.params.infiniteAmmo = action.payload.ammo;
-		}),
-		setHoppiMagazineString: groupedUndoable((level, action: PayloadAction<{ id: string; str: string }>) => {
-			const entity = findEntity(level, action.payload.id);
-			if (!entity || entity.kind !== 'hoppi' || !isFiniteHoppiParams(entity.params)) return;
-			entity.params.magazine = magazineFromString(action.payload.str);
 		}),
 		setTextCopy: groupedUndoable((level, action: PayloadAction<{ id: string; lang: string; text: string }>) => {
 			const entity = findEntity(level, action.payload.id);
@@ -406,9 +397,7 @@ export const {
 	setEntityOpacity,
 	setDoorRightFacing,
 	setDoorDestination,
-	setHoppiMode,
-	setHoppiInfiniteAmmo,
-	setHoppiMagazineString,
+	setHoppiAmmo,
 	setTextCopy,
 	removeTextLang,
 	setTextAlign,

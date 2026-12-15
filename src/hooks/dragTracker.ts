@@ -7,7 +7,6 @@
  */
 
 type Drag = {
-	pointerId: number;
 	/** removes the listeners and calls the drag's end handler as for a cancelled pointer */
 	cancel: () => void;
 };
@@ -19,12 +18,12 @@ export function isDragging(store: object): boolean {
 }
 
 /**
- * Follows the pointer `pointerId` on the document until it is released or cancelled.
- * Returns false (and does nothing) if another drag is already in progress.
+ * Follows the pointer `pointerId` (or each of several, for a two-finger gesture) on the document until it, or one of
+ * them, is released or cancelled. Returns false (and does nothing) if another drag is already in progress.
  */
 export function startDrag(
 	store: object,
-	pointerId: number,
+	pointerId: number | ReadonlyArray<number>,
 	handlers: {
 		onMove: (ev: PointerEvent) => void;
 		/** `ev` is null when the drag is cancelled (pointercancel, unmount) */
@@ -32,9 +31,10 @@ export function startDrag(
 	},
 ): boolean {
 	if (activeDrags.has(store)) return false;
+	const ids = new Set(typeof pointerId === 'number' ? [pointerId] : pointerId);
 
 	const onMove = (ev: PointerEvent) => {
-		if (ev.pointerId === pointerId) handlers.onMove(ev);
+		if (ids.has(ev.pointerId)) handlers.onMove(ev);
 	};
 	const end = (ev: PointerEvent | null) => {
 		document.removeEventListener('pointermove', onMove);
@@ -44,16 +44,16 @@ export function startDrag(
 		handlers.onEnd(ev);
 	};
 	const onUp = (ev: PointerEvent) => {
-		if (ev.pointerId === pointerId) end(ev);
+		if (ids.has(ev.pointerId)) end(ev);
 	};
 	const onCancel = (ev: PointerEvent) => {
-		if (ev.pointerId === pointerId) end(null);
+		if (ids.has(ev.pointerId)) end(null);
 	};
 
 	document.addEventListener('pointermove', onMove);
 	document.addEventListener('pointerup', onUp);
 	document.addEventListener('pointercancel', onCancel);
-	activeDrags.set(store, { pointerId, cancel: () => end(null) });
+	activeDrags.set(store, { cancel: () => end(null) });
 	return true;
 }
 

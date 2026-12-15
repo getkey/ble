@@ -1,7 +1,6 @@
 import { configureStore, createSelector, type Middleware } from '@reduxjs/toolkit';
 import { saveAs } from 'file-saver';
 import { nanoid } from 'nanoid';
-import { toast } from 'react-toastify';
 
 import { gridCellSizeStorageKey, levelStorageKey } from '../config';
 import { editorI18n } from '../i18n';
@@ -10,6 +9,7 @@ import { EditorMode } from '../types/editor';
 import type IPoint from '../types/point';
 import { validateLevel, withClampedTimings } from '../utils/level';
 import { pointSegmentDistanceSquared, snapToGrid } from '../utils/geom';
+import { editorToast } from '../utils/toast';
 import { centerEntities, getBounds } from '../utils/levelBounds';
 import { deserializePrefab, serializePrefab } from '../utils/serialization';
 import { deserializeEntity, deserializeLevel, exportableLevel, serializeEntity } from '../utils/snapshot';
@@ -258,7 +258,7 @@ export function loadLevelAndCenter(rawLevel: Record<string, unknown>) {
 			validateLevel(clamped);
 		} catch (err) {
 			console.error(err);
-			toast.error(editorI18n.t('alert_invalid_level', { error: err instanceof Error ? err.message : String(err) }));
+			editorToast.error(editorI18n.t('alert_invalid_level', { error: err instanceof Error ? err.message : String(err) }));
 			return;
 		}
 		const levelState = deserializeLevel(clamped);
@@ -418,7 +418,7 @@ export function finishDrawing(options?: { discard?: boolean; nextMode?: EditorMo
 			dispatch(endDraft());
 		} else {
 			dispatch(armDiscard());
-			toast.error(editorI18n.t('toast_shape_invalid'), { autoClose: 4000 });
+			editorToast.error(editorI18n.t('toast_shape_invalid'), { autoClose: 4000 });
 			return false;
 		}
 		dispatch(setMode(nextMode));
@@ -458,7 +458,7 @@ export function removeLastDrawnVertex() {
 			return;
 		}
 		if (draft.undoStack.length === 0 && draft.vertices.length <= 3 && !draft.entity) {
-			toast.error(editorI18n.t('toast_cannot_remove_vertex'), { autoClose: 3000 });
+			editorToast.error(editorI18n.t('toast_cannot_remove_vertex'), { autoClose: 3000 });
 			return;
 		}
 		dispatch(draftPop());
@@ -502,7 +502,7 @@ export function removeVerticesChecked(ids: string[]) {
 		const before = selectLevel(getState());
 		dispatch(removeVertices(ids));
 		if (selectLevel(getState()) === before) {
-			toast.error(editorI18n.t('toast_cannot_remove_vertex'), { autoClose: 3000 });
+			editorToast.error(editorI18n.t('toast_cannot_remove_vertex'), { autoClose: 3000 });
 		}
 	};
 }
@@ -525,7 +525,7 @@ export function copySelection() {
 		if (selected.length === 0) return;
 		const processed = selected.map(serializeEntity);
 		void serializePrefab(processed).then((prefab) => {
-			toast.success(editorI18n.t('toast_copied'), { autoClose: 1000 });
+			editorToast.success(editorI18n.t('toast_copied'), { autoClose: 1000 });
 			void navigator.clipboard.writeText(prefab);
 		});
 	};

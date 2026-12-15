@@ -178,6 +178,48 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 			store.dispatch(setMode(EditorMode.pan));
 		};
 
+		// two fingers: pinch to zoom, move both to pan (whatever the mode)
+		const touches = new Map<number, { x: number; y: number }>();
+		const touchPos = (ev: PointerEvent) => {
+			const rect = canvas.getBoundingClientRect();
+			return { x: ev.clientX - rect.x, y: ev.clientY - rect.y };
+		};
+		const onTouchDown = (ev: PointerEvent) => {
+			if (ev.pointerType !== 'touch') return;
+			touches.set(ev.pointerId, touchPos(ev));
+			if (touches.size !== 2) return;
+			// the first finger's drag (moving a shape, a selection box) gives way to the gesture
+			cancelDrag(store);
+			const ids = [...touches.keys()];
+			const gesture = () => {
+				const [a, b] = ids.map((id) => touches.get(id)!);
+				return { mid: { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2 }, distance: Math.hypot(a!.x - b!.x, a!.y - b!.y) };
+			};
+			let previous = gesture();
+			startDrag(store, ids, {
+				onMove: (moveEv) => {
+					touches.set(moveEv.pointerId, touchPos(moveEv));
+					const next = gesture();
+					const { scale, position } = store.getState().editor;
+					store.dispatch(setPosition({
+						x: position.x - (next.mid.x - previous.mid.x) / scale,
+						y: position.y - (next.mid.y - previous.mid.y) / scale,
+					}));
+					if (previous.distance > 0 && next.distance > 0) {
+						store.dispatch(zoomBy({ factor: next.distance / previous.distance, screenPos: next.mid }));
+					}
+					previous = next;
+				},
+				onEnd: () => {},
+			});
+		};
+		const onTouchMove = (ev: PointerEvent) => {
+			if (touches.has(ev.pointerId)) touches.set(ev.pointerId, touchPos(ev));
+		};
+		const onTouchUp = (ev: PointerEvent) => {
+			touches.delete(ev.pointerId);
+		};
+
 		const onCanvasKeyDown = (ev: KeyboardEvent) => {
 			const { editor } = store.getState();
 
@@ -242,6 +284,10 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 
 		canvas.addEventListener('wheel', onWheel, { passive: false });
 		canvas.addEventListener('pointerdown', onCanvasPointerDown);
+		canvas.addEventListener('pointerdown', onTouchDown);
+		document.addEventListener('pointermove', onTouchMove);
+		document.addEventListener('pointerup', onTouchUp);
+		document.addEventListener('pointercancel', onTouchUp);
 		canvas.addEventListener('keydown', onCanvasKeyDown);
 		canvas.addEventListener('pointermove', onCanvasPointerMove);
 		canvas.addEventListener('pointerleave', onCanvasPointerLeave);
@@ -253,6 +299,10 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 			window.removeEventListener('scroll', updateSize, { capture: true });
 			canvas.removeEventListener('wheel', onWheel);
 			canvas.removeEventListener('pointerdown', onCanvasPointerDown);
+			canvas.removeEventListener('pointerdown', onTouchDown);
+			document.removeEventListener('pointermove', onTouchMove);
+			document.removeEventListener('pointerup', onTouchUp);
+			document.removeEventListener('pointercancel', onTouchUp);
 			canvas.removeEventListener('keydown', onCanvasKeyDown);
 			canvas.removeEventListener('pointermove', onCanvasPointerMove);
 			canvas.removeEventListener('pointerleave', onCanvasPointerLeave);
@@ -373,6 +423,8 @@ export function useCanvasPointerHandlers() {
 
 	const onEntityPointerDown = useCallback((entityId: string, ev: FederatedPointerEvent) => {
 		if (ev.pointerType === 'mouse' && ev.button === 1) return;
+		// a second finger is for the pinch / two-finger pan, not for placing or selecting
+		if (!ev.isPrimary) return;
 		// another finger while dragging
 		if (isDragging(store)) return;
 		const { editor } = store.getState();
@@ -463,6 +515,8 @@ export function useCanvasPointerHandlers() {
 
 	const onVertexPointerDown = useCallback((entityId: string, vertexId: string, ev: FederatedPointerEvent) => {
 		if (ev.pointerType === 'mouse' && ev.button === 1) return;
+		// a second finger is for the pinch / two-finger pan, not for placing or selecting
+		if (!ev.isPrimary) return;
 		if (isDragging(store)) return;
 		const { editor } = store.getState();
 		if (isAddMode(editor.mode)) {
@@ -527,6 +581,8 @@ export function useCanvasPointerHandlers() {
 
 	const onBackgroundPointerDown = useCallback((ev: FederatedPointerEvent) => {
 		if (ev.pointerType === 'mouse' && ev.button === 1) return;
+		// a second finger is for the pinch / two-finger pan, not for placing or selecting
+		if (!ev.isPrimary) return;
 		if (isDragging(store)) return;
 
 		if (placeAt(ev)) return;
@@ -579,7 +635,12 @@ export function useCanvasPointerHandlers() {
 			store.dispatch(updateSelectionBox(posInWorld));
 		};
 
-		if (startDrag(store, ev.pointerId, { onMove, onEnd: (upEv) => finish(upEv !== null && isShortcut(upEv)) })) {
+		const onEnd = (upEv: PointerEvent | null) => {
+			// cancelled (a second finger, the mode changed, the editor closed): selects nothing
+			if (upEv === null) store.dispatch(endSelectionBox());
+			else finish(isShortcut(upEv));
+		};
+		if (startDrag(store, ev.pointerId, { onMove, onEnd })) {
 			store.dispatch(startSelectionBox(startWorld));
 		}
 	}, [store, placeAt]);

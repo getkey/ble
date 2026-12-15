@@ -5,6 +5,7 @@ import { ToastContainer, Zoom } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
 import { isRtlLanguage } from '../i18n';
+import { EDITOR_TOAST_CONTAINER } from '../utils/toast';
 import MenuBar from './MenuBar';
 import ParamsBox from './ParamsBox';
 import ToolBar from './ToolBar';
@@ -30,6 +31,7 @@ const DomApp: FunctionComponent = () => {
 			</TopStuff>
 			<ZoomButtons />
 			<ToastContainer
+				containerId={EDITOR_TOAST_CONTAINER}
 				position={rtl ? 'bottom-right' : 'bottom-left'}
 				rtl={rtl}
 				transition={Zoom} // less distracting

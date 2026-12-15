@@ -1,31 +1,21 @@
-import React, { useEffect, useReducer, type ChangeEvent, type FocusEvent, type FunctionComponent } from 'react';
+import React, {
+	useState,
+	type ChangeEvent,
+	type FocusEvent,
+	type FunctionComponent,
+	type InputHTMLAttributes,
+} from 'react';
 
 import { isMultiple } from '../utils/math';
 
-type Props = {
+type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'onChange' | 'min' | 'max' | 'step'> & {
 	value: number;
 	onChange?: (value: number) => void;
 	onBlur?: (ev: FocusEvent<HTMLInputElement>) => void;
 	min?: number;
 	max?: number;
 	step?: number;
-	[index: string]: unknown;
 };
-
-type State = {
-	innerValue: string;
-	latestValidValue: number;
-};
-
-type Action =
-	| {
-		type: 'set';
-		value: string;
-		valueAsNumber: number;
-	}
-	| {
-		type: 'resetLatestSafe';
-	};
 
 function isValid(val: number, { min, max, step }: { min?: number; max?: number; step?: number }) {
 	return (
@@ -36,65 +26,35 @@ function isValid(val: number, { min, max, step }: { min?: number; max?: number; 
 	);
 }
 
-// this is a number input that can temporarily contain invalid values such as '' or '12enoen'
+/**
+ * A number input that can hold text that isn't a valid value while it's typed ('', '-', '12e'): only valid values
+ * reach `onChange`, and leaving the field puts back the current value.
+ */
 const NumberInput: FunctionComponent<Props> = ({ value, onChange, onBlur, min, max, step, ...props }) => {
-	function reducer(state: State, action: Action): State {
-		switch (action.type) {
-			case 'set': {
-				const safeValue = !isValid(action.valueAsNumber, { min, max, step }) ? state.latestValidValue : action.valueAsNumber;
-				return {
-					...state,
-					innerValue: action.value,
-					latestValidValue: safeValue,
-				};
-			}
-			case 'resetLatestSafe':
-				return {
-					...state,
-					innerValue: state.latestValidValue.toString(),
-				};
-			default:
-				throw new Error('Invalid action type');
-		}
+	const [text, setText] = useState(() => value.toString());
+	// the value the text was last made to match: when `value` changes from elsewhere (a slider, undo), the text follows
+	const [shownValue, setShownValue] = useState(value);
+	if (value !== shownValue) {
+		setShownValue(value);
+		// unless the text already means it ('1.50' while typing 1.5)
+		if (Number(text) !== value) setText(value.toString());
 	}
-	const [{ innerValue, latestValidValue }, dispatch] = useReducer(reducer, {
-		innerValue: value.toString(),
-		latestValidValue: value,
-	});
-
-	useEffect(() => {
-		dispatch({
-			type: 'set',
-			value: value.toString(),
-			valueAsNumber: value,
-		});
-	}, [value]);
-
-	// state updates are asynchronous
-	// so we do our onChange here
-	useEffect(() => {
-		if (onChange !== undefined && latestValidValue !== value) {
-			onChange(latestValidValue);
-		}
-	}, [latestValidValue]);
 
 	function onInnerChange(ev: ChangeEvent<HTMLInputElement>): void {
-		dispatch({
-			type: 'set',
-			value: ev.target.value,
-			valueAsNumber: ev.target.valueAsNumber,
-		});
+		setText(ev.target.value);
+		const typed = ev.target.valueAsNumber;
+		// reported from the event, not from an effect: an effect reporting its copy of the value could send back an
+		// older one while the value is changing quickly (dragging the slider beside it), and the two would then
+		// undo each other forever
+		if (isValid(typed, { min, max, step }) && typed !== value) {
+			setShownValue(typed);
+			onChange?.(typed);
+		}
 	}
 
-	// put the latest correct value when losing focus
 	function onInnerBlur(ev: FocusEvent<HTMLInputElement>): void {
-		dispatch({
-			type: 'resetLatestSafe',
-		});
-
-		if (onBlur !== undefined) {
-			onBlur(ev);
-		}
+		setText(value.toString());
+		onBlur?.(ev);
 	}
 
 	return (
@@ -104,7 +64,7 @@ const NumberInput: FunctionComponent<Props> = ({ value, onChange, onBlur, min, m
 			max={max}
 			step={step}
 			type="number"
-			value={innerValue}
+			value={text}
 			onChange={onInnerChange}
 			onBlur={onInnerBlur}
 		/>

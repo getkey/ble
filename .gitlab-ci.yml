@@ -1,18 +1,19 @@
 default:
   image: node:24-alpine
+  # npm's download cache (npm ci deletes node_modules, so caching that saves nothing)
   cache:
+    key:
+      files:
+        - package-lock.json
     paths:
-    - node_modules/
-
-variables:
-  HUSKY: 0
+      - .npm/
 
 stages:
   - wasm
   - build
   - deploy
 
-# the level crate: its tests, and its build for the editor (src/generated/level), which the other jobs need
+# the Rust crates: their tests, and the wasm the editor uses (src/generated/), which the other jobs need
 wasm:
   stage: wasm
   image: rust:1.99-slim
@@ -37,7 +38,7 @@ wasm:
 validate:
   stage: build
   before_script:
-    - npm ci
+    - npm ci --cache .npm --prefer-offline --no-audit --no-fund
   script:
     - npm run typecheck
     - npm test
@@ -45,7 +46,7 @@ validate:
 build_js:
   stage: build
   before_script:
-    - npm ci
+    - npm ci --cache .npm --prefer-offline --no-audit --no-fund
   script:
     - npm run build:prod
   artifacts:

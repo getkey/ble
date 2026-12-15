@@ -25,13 +25,14 @@ cargo install wasm-bindgen-cli --version 0.2.130
 Then:
 
 ```sh
-yarn install
-yarn build:wasm # again whenever crates/ change
-yarn dev
+npm install
+npm run dev # builds the wasm the first time; `npm run build:wasm` again whenever crates/ change
 ```
 
-And point your browser to [localhost:8080](http://localhost:8080)!
+And point your browser to [localhost:5173](http://localhost:5173)!
 
-`cargo test` runs the level crate's tests.
+- `npm test` runs the editor's tests, `npm run typecheck` type-checks it
+- `cargo test` runs the Rust crates' tests
+- `npm run build` builds the standalone editor into `dist/`
 
 ![screenshot of Blé](https://github.com/getkey/ble/raw/master/.github/screenshot.png)

@@ -9,10 +9,11 @@ import { nanoid } from 'nanoid';
 import { AddType, AmmoType, BlockType } from '../types/entity';
 import { initLevelWasmSync, MAX_TIMING, validateLevel } from '../utils/level';
 import { deserializePrefab, serializePrefab } from '../utils/serialization';
-import { deserializeLevel, serializeLevel } from '../utils/snapshot';
+import { deserializeLevel, serializeEntity, serializeLevel } from '../utils/snapshot';
 import {
 	setAddType,
 	setMode,
+	setPosition,
 	setSelection,
 	setVertexSelection,
 } from './editorSlice';
@@ -37,6 +38,7 @@ import {
 	finishDrawing,
 	getPlacement,
 	loadLevelAndCenter,
+	pasteFromClipboard,
 	placeVertexAt,
 	removeLastDrawnVertex,
 	removeVerticesChecked,
@@ -516,6 +518,20 @@ describe('Redo while drawing', () => {
 		expect(draftVertices(store)).toEqual([{ x: 0, y: 0 }, { x: 120, y: 0 }]);
 	});
 
+	test('an emptied drawing survives undo groups that change nothing, not a real level change', () => {
+		const { store } = startDrawing({ x: 0, y: 0 });
+		draw(store, [{ x: 120, y: 0 }]);
+		store.dispatch(editorUndo());
+		store.dispatch(editorUndo());
+		// focusing a field, or pressing on a shape without moving it
+		store.dispatch(startUndoGroup());
+		store.dispatch(stopUndoGroup());
+		expect(store.getState().editor.abandonedDraft).not.toBeNull();
+
+		store.dispatch(addEntities([square({ x: 600, y: 600 }, 120)]));
+		expect(store.getState().editor.abandonedDraft).toBeNull();
+	});
+
 	test('redo after finishing a shape goes through the level history', () => {
 		const { store, draftId } = startDrawing({ x: 0, y: 0 });
 		draw(store, [{ x: 120, y: 0 }, { x: 120, y: 120 }]);
@@ -836,5 +852,23 @@ describe('Snapshot serialization & wasm validation', () => {
 		expect(prefab.startsWith('data:application/vnd.bombhopperio-prefab+msgpack;compression=lzma;base64,')).toBe(true);
 		const roundTripped = await deserializePrefab(prefab);
 		expect(roundTripped).toEqual(serialized.entities.slice(0, 2));
+	});
+
+	test('pasting moves the copy by whole grid cells, so it stays on the grid', async () => {
+		const store = createEditorStore({ initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
+		// one cell wide: its centre is half a cell off the grid
+		const block = square({ x: 0, y: 0 }, 60);
+		const prefab = await serializePrefab([serializeEntity(block)]);
+		store.dispatch(setPosition({ x: 1000, y: 1000 }));
+		store.dispatch(pasteFromClipboard(prefab));
+		await vi.waitFor(() => expect(selectLevel(store.getState()).entities).toHaveLength(1));
+		const pasted = selectLevel(store.getState()).entities[0] as BlockEntity;
+		for (const { x, y } of pasted.params.vertices) {
+			expect(x % 60).toBe(0);
+			expect(y % 60).toBe(0);
+		}
+		// as close to the view centre as the grid allows
+		const xs = pasted.params.vertices.map((v) => v.x);
+		expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(1000, -2);
 	});
 });

@@ -120,6 +120,10 @@ export const editorSlice = createSlice({
 			state.abandonedDraft = null;
 			state.mode = EditorMode.addVertex;
 		},
+		/** The level changed: an emptied drawing is stale (redo goes back to the level history). */
+		forgetAbandonedDraft(state) {
+			state.abandonedDraft = null;
+		},
 		endDraft(state) {
 			state.draft = null;
 		},
@@ -292,10 +296,6 @@ export const editorSlice = createSlice({
 			})
 			.addCase(redo, (state) => {
 				state.selectionBox = null;
-			})
-			// a level change makes an emptied drawing stale (redo goes back to the level history)
-			.addMatcher((action) => action.type.startsWith('level/'), (state) => {
-				state.abandonedDraft = null;
 			});
 	},
 });
@@ -308,6 +308,7 @@ export const {
 	setDrawCursor,
 	startDraft,
 	endDraft,
+	forgetAbandonedDraft,
 	draftPlace,
 	draftSetAnchor,
 	draftPop,

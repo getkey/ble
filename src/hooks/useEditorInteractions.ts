@@ -59,6 +59,7 @@ import {
 import { EditorMode } from '../types/editor';
 import { isShortcut } from '../utils/event';
 import { snapBoxToGrid, snapToGrid } from '../utils/geom';
+import { cancelDrag, isDragging, startDrag } from './dragTracker';
 import { useEditorStore } from './useEditorStore';
 
 const DOUBLE_CLICK_MS = 400;
@@ -123,8 +124,6 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 			store.dispatch(zoomBy(factor));
 		};
 
-		let activePanCleanup: (() => void) | null = null;
-
 		const onCanvasPointerDown = (ev: PointerEvent) => {
 			canvas.focus({ preventScroll: true });
 
@@ -135,38 +134,29 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 			}
 			const { editor } = store.getState();
 			if (!isMiddle && editor.mode !== EditorMode.pan) return;
-
-			activePanCleanup?.();
+			if (isDragging(store)) return;
 
 			const start = { x: ev.clientX, y: ev.clientY };
 			const pivot = { ...editor.position };
 			const oldMode = editor.mode;
 
+			const started = startDrag(store, ev.pointerId, {
+				onMove: (moveEv) => {
+					const { scale } = store.getState().editor;
+					const nextX = pivot.x + (start.x - moveEv.clientX) * (1 / scale);
+					const nextY = pivot.y + (start.y - moveEv.clientY) * (1 / scale);
+					store.dispatch(setPosition({ x: nextX, y: nextY }));
+				},
+				onEnd: () => {
+					// already in pan mode (the Pan tool, or Space held: its keyup restores the mode, maybe before
+					// this pointerup): leave the mode alone, or a released Space would leave the editor stuck in pan
+					if (oldMode !== EditorMode.pan) store.dispatch(setMode(oldMode));
+					store.dispatch(setPanning(false));
+				},
+			});
+			if (!started) return;
 			store.dispatch(setPanning(true));
 			store.dispatch(setMode(EditorMode.pan));
-
-			const onMove = (moveEv: PointerEvent) => {
-				const { scale } = store.getState().editor;
-				const nextX = pivot.x + (start.x - moveEv.clientX) * (1 / scale);
-				const nextY = pivot.y + (start.y - moveEv.clientY) * (1 / scale);
-				store.dispatch(setPosition({ x: nextX, y: nextY }));
-			};
-
-			const finish = () => {
-				document.removeEventListener('pointermove', onMove);
-				document.removeEventListener('pointerup', finish);
-				document.removeEventListener('pointercancel', finish);
-				activePanCleanup = null;
-				// already in pan mode (the Pan tool, or Space held: its keyup restores the mode, maybe before this
-				// pointerup): leave the mode alone, or a released Space would leave the editor stuck in pan mode
-				if (oldMode !== EditorMode.pan) store.dispatch(setMode(oldMode));
-				store.dispatch(setPanning(false));
-			};
-
-			document.addEventListener('pointermove', onMove);
-			document.addEventListener('pointerup', finish);
-			document.addEventListener('pointercancel', finish);
-			activePanCleanup = finish;
 		};
 
 		const onCanvasKeyDown = (ev: KeyboardEvent) => {
@@ -186,6 +176,7 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 
 			if (ev.key !== 'Backspace' && ev.key !== 'Delete') return;
 			ev.preventDefault();
+			if (isDragging(store)) return;
 			if (editor.mode === EditorMode.addVertex) {
 				// undo the last drawn point, keep drawing
 				store.dispatch(removeLastDrawnVertex());
@@ -223,7 +214,7 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 		canvas.addEventListener('pointerleave', onCanvasPointerLeave);
 
 		return () => {
-			activePanCleanup?.();
+			cancelDrag(store);
 			resizeObserver.disconnect();
 			window.removeEventListener('resize', updateSize);
 			canvas.removeEventListener('wheel', onWheel);
@@ -253,6 +244,8 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 
 			if (ev.code === 'KeyZ' && isShortcut(ev)) {
 				ev.preventDefault();
+				// in the middle of a drag, undo would split it into one undo step per frame
+				if (isDragging(store)) return;
 				store.dispatch(ev.shiftKey ? editorRedo() : editorUndo());
 				return;
 			}
@@ -284,7 +277,7 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 		};
 
 		const onCut = (ev: ClipboardEvent) => {
-			if (ignoresShortcuts(ev.target)) return;
+			if (ignoresShortcuts(ev.target) || isDragging(store)) return;
 			if (store.getState().editor.selectionIds.length > 0) {
 				store.dispatch(cutSelection());
 			}
@@ -346,6 +339,8 @@ export function useCanvasPointerHandlers() {
 
 	const onEntityPointerDown = useCallback((entityId: string, ev: FederatedPointerEvent) => {
 		if (ev.pointerType === 'mouse' && ev.button === 1) return;
+		// another finger while dragging
+		if (isDragging(store)) return;
 		const { editor } = store.getState();
 		if (isAddMode(editor.mode)) {
 			// clicking on a shape (e.g. inside the one being drawn) places a point like clicking the background
@@ -395,8 +390,6 @@ export function useCanvasPointerHandlers() {
 		);
 		let acc = new Vector(0, 0);
 
-		store.dispatch(startUndoGroup());
-
 		const onMove = (moveEv: PointerEvent) => {
 			const curr = new Vector(moveEv.clientX, moveEv.clientY);
 			const rawDelta = curr.clone().sub(prev);
@@ -429,20 +422,14 @@ export function useCanvasPointerHandlers() {
 			acc = displacement.reverse();
 		};
 
-		const onUp = () => {
-			document.removeEventListener('pointermove', onMove);
-			document.removeEventListener('pointerup', onUp);
-			document.removeEventListener('pointercancel', onUp);
-			store.dispatch(stopUndoGroup());
-		};
-
-		document.addEventListener('pointermove', onMove);
-		document.addEventListener('pointerup', onUp);
-		document.addEventListener('pointercancel', onUp);
+		if (startDrag(store, ev.pointerId, { onMove, onEnd: () => store.dispatch(stopUndoGroup()) })) {
+			store.dispatch(startUndoGroup());
+		}
 	}, [store, placeAt]);
 
 	const onVertexPointerDown = useCallback((entityId: string, vertexId: string, ev: FederatedPointerEvent) => {
 		if (ev.pointerType === 'mouse' && ev.button === 1) return;
+		if (isDragging(store)) return;
 		const { editor } = store.getState();
 		if (isAddMode(editor.mode)) {
 			// on the drawn polygon: first vertex closes it, another one becomes the anchor;
@@ -469,8 +456,6 @@ export function useCanvasPointerHandlers() {
 			store.dispatch(setVertexSelection({ entityIds: [entityId], vertexIds: [vertexId] }));
 		}
 
-		store.dispatch(startUndoGroup());
-
 		const onMove = (moveEv: PointerEvent) => {
 			const state = store.getState();
 			const pos = {
@@ -487,10 +472,7 @@ export function useCanvasPointerHandlers() {
 			}));
 		};
 
-		const onUp = () => {
-			document.removeEventListener('pointermove', onMove);
-			document.removeEventListener('pointerup', onUp);
-			document.removeEventListener('pointercancel', onUp);
+		const onEnd = () => {
 			const state = store.getState();
 			const selectedVertices = new Set(state.editor.vertexSelectionIds);
 			selectedVertices.add(vertexId);
@@ -504,13 +486,14 @@ export function useCanvasPointerHandlers() {
 			store.dispatch(stopUndoGroup());
 		};
 
-		document.addEventListener('pointermove', onMove);
-		document.addEventListener('pointerup', onUp);
-		document.addEventListener('pointercancel', onUp);
+		if (startDrag(store, ev.pointerId, { onMove, onEnd })) {
+			store.dispatch(startUndoGroup());
+		}
 	}, [store, placeAt]);
 
 	const onBackgroundPointerDown = useCallback((ev: FederatedPointerEvent) => {
 		if (ev.pointerType === 'mouse' && ev.button === 1) return;
+		if (isDragging(store)) return;
 
 		if (placeAt(ev)) return;
 
@@ -518,13 +501,8 @@ export function useCanvasPointerHandlers() {
 		if (editor.mode !== EditorMode.select) return;
 
 		const startWorld = screenToWorld(editor, { x: ev.global.x, y: ev.global.y });
-		store.dispatch(startSelectionBox(startWorld));
 
 		const finish = (shortcut: boolean) => {
-			document.removeEventListener('pointermove', onMove);
-			document.removeEventListener('pointerup', onUp);
-			document.removeEventListener('pointercancel', onCancel);
-
 			const state = store.getState();
 			const boxSat = selectionBoxAsSat(state.editor.selectionBox);
 			if (boxSat) {
@@ -557,7 +535,7 @@ export function useCanvasPointerHandlers() {
 		const onMove = (moveEv: PointerEvent) => {
 			const state = store.getState();
 			if (state.editor.mode !== EditorMode.select) {
-				finish(false);
+				cancelDrag(store);
 				return;
 			}
 			const posInWorld = screenToWorld(state.editor, {
@@ -567,13 +545,13 @@ export function useCanvasPointerHandlers() {
 			store.dispatch(updateSelectionBox(posInWorld));
 		};
 
-		const onUp = (upEv: PointerEvent) => finish(isShortcut(upEv));
-		const onCancel = () => finish(false);
-
-		document.addEventListener('pointermove', onMove);
-		document.addEventListener('pointerup', onUp);
-		document.addEventListener('pointercancel', onCancel);
+		if (startDrag(store, ev.pointerId, { onMove, onEnd: (upEv) => finish(upEv !== null && isShortcut(upEv)) })) {
+			store.dispatch(startSelectionBox(startWorld));
+		}
 	}, [store, placeAt]);
+
+	// closing the editor in the middle of a drag (embedded in the game): don't leave listeners or an undo group behind
+	useEffect(() => () => cancelDrag(store), [store]);
 
 	return {
 		onEntityPointerDown,

@@ -1,4 +1,4 @@
-import React, { useMemo, type FunctionComponent } from 'react';
+import React, { memo, useMemo, type FunctionComponent } from 'react';
 import type { FederatedPointerEvent } from 'pixi.js';
 
 import { useCanvasPointerHandlers } from '../hooks/useEditorInteractions';
@@ -55,6 +55,99 @@ const DraftPolygon: FunctionComponent<{
 	);
 };
 
+type EntityViewProps = {
+	entity: EditorEntity;
+	/** the polygon being edited: drawn by the draft instead */
+	hidden: boolean;
+	vertexSelectionSet: ReadonlySet<string>;
+	onVertexPointerDown: (entityId: string, vertexId: string, ev: FederatedPointerEvent) => void;
+	onEntityPointerDown: (entityId: string, ev: FederatedPointerEvent) => void;
+};
+
+/** A polygon's vertex handles, and whether it is drawn as invalid: only recomputed when the polygon changes */
+function usePolygonView(entity: EditorEntity, vertexSelectionSet: ReadonlySet<string>) {
+	const vertices = entity.kind === 'block' || entity.kind === 'paint' ? entity.params.vertices : null;
+	const points = useMemo(() => (vertices ?? []).map((vertex) => ({
+		point: { x: vertex.x, y: vertex.y },
+		isSelected: vertexSelectionSet.has(vertex.id),
+		id: vertex.id,
+	})), [vertices, vertexSelectionSet]);
+	const isValid = useMemo(() => vertices === null || isPolygonValidAfterMerge(vertices), [vertices]);
+	return { points, isValid };
+}
+
+/**
+ * One entity. Memoized: while dragging, only the moved entities re-render (the level keeps the other entity objects
+ * as they were, and the handlers are stable).
+ */
+const EntityView: FunctionComponent<EntityViewProps> = memo(({
+	entity,
+	hidden,
+	vertexSelectionSet,
+	onVertexPointerDown,
+	onEntityPointerDown,
+}) => {
+	const { points, isValid } = usePolygonView(entity, vertexSelectionSet);
+	const onPointerDown = (ev: FederatedPointerEvent) => onEntityPointerDown(entity.id, ev);
+	const onVertexDown = (ev: FederatedPointerEvent, vertexId: string) => onVertexPointerDown(entity.id, vertexId, ev);
+
+	switch (entity.kind) {
+		case 'door': {
+			const { x, y, angle, rightFacing } = entity.params;
+			return <Door x={x} y={y} rotation={angle} rightFacing={rightFacing} onPointerDown={onPointerDown} />;
+		}
+		case 'block':
+			if (hidden) return null;
+			return (
+				<ModifiablePolygon
+					isValid={isValid}
+					fill={entityColors[entity.type]}
+					points={points}
+					onVertexPointerDown={onVertexDown}
+					onPolygonPointerDown={onPointerDown}
+				/>
+			);
+		case 'ball': {
+			const { x, y, radius } = entity.params;
+			return <Circle fill={entityColors[entity.type]} x={x} y={y} radius={radius} onPointerDown={onPointerDown} />;
+		}
+		case 'hoppi': {
+			const { x, y, angle } = entity.params;
+			return <Hoppi x={x} y={y} rotation={angle} onPointerDown={onPointerDown} />;
+		}
+		case 'text': {
+			const { x, y, copy, anchor, angle, fillColor, opacity, align, fontSize } = entity.params;
+			return (
+				<ProgressiveText
+					x={x}
+					y={y}
+					text={copy.en ?? ''}
+					anchor={anchor}
+					fillColor={fillColor}
+					rotation={angle}
+					alpha={opacity}
+					align={align}
+					fontSize={fontSize}
+					onPointerDown={onPointerDown}
+				/>
+			);
+		}
+		case 'paint':
+			if (hidden) return null;
+			return (
+				<ModifiablePolygon
+					isValid={isValid}
+					fill={entity.params.fillColor}
+					alpha={entity.params.opacity}
+					points={points}
+					onVertexPointerDown={onVertexDown}
+					onPolygonPointerDown={onPointerDown}
+				/>
+			);
+	}
+});
+EntityView.displayName = 'EntityView';
+
 const PixiApp: FunctionComponent = () => {
 	const entities = useEditorSelector((state) => selectLevel(state).entities);
 	const selectionIds = useEditorSelector((state) => state.editor.selectionIds);
@@ -81,105 +174,16 @@ const PixiApp: FunctionComponent = () => {
 					/>
 				);
 			})}
-			{entities.map((entity) => {
-				switch (entity.kind) {
-					case 'door': {
-						const { x, y, angle, rightFacing } = entity.params;
-						return (
-							<Door
-								key={entity.id}
-								x={x}
-								y={y}
-								rotation={angle}
-								rightFacing={rightFacing}
-								onPointerDown={(ev) => onEntityPointerDown(entity.id, ev)}
-							/>
-						);
-					}
-					case 'block': {
-						if (entity.id === draft?.entityId) return null; // drawn by the draft below
-						const { vertices } = entity.params;
-						const points = vertices.map((vertex) => ({
-							point: { x: vertex.x, y: vertex.y },
-							isSelected: vertexSelectionSet.has(vertex.id),
-							id: vertex.id,
-						}));
-						return (
-							<ModifiablePolygon
-								key={entity.id}
-								isValid={isPolygonValidAfterMerge(vertices)}
-								fill={entityColors[entity.type]}
-								points={points}
-								onVertexPointerDown={(ev, vertexId) => onVertexPointerDown(entity.id, vertexId, ev)}
-								onPolygonPointerDown={(ev) => onEntityPointerDown(entity.id, ev)}
-							/>
-						);
-					}
-					case 'ball': {
-						const { x, y, radius } = entity.params;
-						return (
-							<Circle
-								key={entity.id}
-								fill={entityColors[entity.type]}
-								x={x}
-								y={y}
-								radius={radius}
-								onPointerDown={(ev) => onEntityPointerDown(entity.id, ev)}
-							/>
-						);
-					}
-					case 'hoppi': {
-						const { x, y, angle } = entity.params;
-						return (
-							<Hoppi
-								key={entity.id}
-								x={x}
-								y={y}
-								rotation={angle}
-								onPointerDown={(ev) => onEntityPointerDown(entity.id, ev)}
-							/>
-						);
-					}
-					case 'text': {
-						const { x, y, copy, anchor, angle, fillColor, opacity, align, fontSize } = entity.params;
-						return (
-							<ProgressiveText
-								key={entity.id}
-								x={x}
-								y={y}
-								text={copy.en ?? ''}
-								anchor={anchor}
-								fillColor={fillColor}
-								rotation={angle}
-								alpha={opacity}
-								align={align}
-								fontSize={fontSize}
-								onPointerDown={(ev) => onEntityPointerDown(entity.id, ev)}
-							/>
-						);
-					}
-					case 'paint': {
-						if (entity.id === draft?.entityId) return null; // drawn by the draft below
-						const { vertices, opacity, fillColor } = entity.params;
-						const points = vertices.map((vertex) => ({
-							point: { x: vertex.x, y: vertex.y },
-							isSelected: vertexSelectionSet.has(vertex.id),
-							id: vertex.id,
-						}));
-						return (
-							<ModifiablePolygon
-								key={entity.id}
-								isValid={isPolygonValidAfterMerge(vertices)}
-								fill={fillColor}
-								alpha={opacity}
-								points={points}
-								onVertexPointerDown={(ev, vertexId) => onVertexPointerDown(entity.id, vertexId, ev)}
-								onPolygonPointerDown={(ev) => onEntityPointerDown(entity.id, ev)}
-							/>
-						);
-					}
-				}
-			})}
+			{entities.map((entity) => (
+				<EntityView
+					key={entity.id}
+					entity={entity}
+					hidden={entity.id === draft?.entityId}
+					vertexSelectionSet={vertexSelectionSet}
+					onEntityPointerDown={onEntityPointerDown}
+					onVertexPointerDown={onVertexPointerDown}
+				/>
+			))}
 			{draft && <DraftPolygon draft={draft} entities={entities} vertexSelectionSet={vertexSelectionSet} onVertexPointerDown={onVertexPointerDown} onEntityPointerDown={onEntityPointerDown} />}
 			<DrawPreview />
 			{selectionBox && (

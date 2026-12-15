@@ -1,4 +1,4 @@
-import { configureStore, createListenerMiddleware, createSelector, type Middleware } from '@reduxjs/toolkit';
+import { configureStore, createSelector, type Middleware } from '@reduxjs/toolkit';
 import { saveAs } from 'file-saver';
 import { nanoid } from 'nanoid';
 import { toast } from 'react-toastify';
@@ -9,7 +9,7 @@ import sampleLevel from '../sampleLevel.json';
 import { EditorMode } from '../types/editor';
 import type IPoint from '../types/point';
 import { validateLevel, withClampedTimings } from '../utils/level';
-import { pointSegmentDistanceSquared } from '../utils/geom';
+import { pointSegmentDistanceSquared, snapToGrid } from '../utils/geom';
 import { centerEntities, getBounds } from '../utils/levelBounds';
 import { deserializePrefab, serializePrefab } from '../utils/serialization';
 import { deserializeEntity, deserializeLevel, exportableLevel, serializeEntity } from '../utils/snapshot';
@@ -24,6 +24,7 @@ import editorReducer, {
 	restoreAbandonedDraft,
 	draftSetAnchor,
 	endDraft,
+	forgetAbandonedDraft,
 	pruneSelection,
 	setMode,
 	setPosition,
@@ -93,16 +94,30 @@ const selectionPruningMiddleware: Middleware<object, EditorRootState> = (storeAp
 
 /** How long autosave waits after a level change, so a drag or typing doesn't save on every frame */
 export const LEVEL_SAVE_DELAY_MS = 300;
+const DEFAULT_GRID_CELL_SIZE = 60;
+
+/**
+ * A level change makes a drawing emptied by undo stale: redo then goes back to the level history. Only a real change:
+ * focusing a field or pressing on a shape (an undo group that changes nothing) must not lose the drawing.
+ */
+const abandonedDraftMiddleware: Middleware<object, EditorRootState> = (storeApi) => (next) => (action) => {
+	const before = storeApi.getState().level.present;
+	const result = next(action);
+	const state = storeApi.getState();
+	if (state.editor.abandonedDraft !== null && state.level.present !== before) {
+		storeApi.dispatch(forgetAbandonedDraft());
+	}
+	return result;
+};
 
 export function createEditorStore(options?: {
 	initialLevel?: LevelState;
 	gridCellSize?: number;
 	persist?: boolean;
 }) {
-	const listener = createListenerMiddleware();
 	const preloadedState: EditorRootState = {
 		level: createInitialLevelSliceState(options?.initialLevel ?? deserializeLevel(sampleLevel as Record<string, unknown>)),
-		editor: createInitialEditorSliceState(options?.gridCellSize ?? 60),
+		editor: createInitialEditorSliceState(options?.gridCellSize ?? DEFAULT_GRID_CELL_SIZE),
 	};
 
 	const store = configureStore({
@@ -113,8 +128,7 @@ export function createEditorStore(options?: {
 		preloadedState,
 		middleware: (getDefault) =>
 			getDefault({ serializableCheck: false })
-				.prepend(listener.middleware)
-				.concat(selectionPruningMiddleware),
+				.concat(selectionPruningMiddleware, abandonedDraftMiddleware),
 	});
 
 	if (options?.persist) {
@@ -185,16 +199,26 @@ function loadInitialLevelFromStorage(): LevelState {
 	return deserializeLevel(initialRaw);
 }
 
+/** A broken saved value must not stop the editor from starting: fall back to the default */
+function loadGridCellSizeFromStorage(): number {
+	try {
+		const saved = getStorage(gridCellSizeStorageKey);
+		// 0 is "no grid"
+		if (typeof saved === 'number' && Number.isFinite(saved) && saved >= 0) return saved;
+	} catch (err) {
+		console.warn('Ignoring the saved grid size', err);
+	}
+	return DEFAULT_GRID_CELL_SIZE;
+}
+
 let singletonStore: EditorStore | undefined;
 
 /** Returns the lazily-created persistent editor store (preserved across Editor <-> Play switches). */
 export function getEditorStore(): EditorStore {
 	if (singletonStore) return singletonStore;
-	const savedGrid = getStorage(gridCellSizeStorageKey);
-	const gridCellSize = typeof savedGrid === 'number' ? savedGrid : 60;
 	singletonStore = createEditorStore({
 		initialLevel: loadInitialLevelFromStorage(),
-		gridCellSize,
+		gridCellSize: loadGridCellSizeFromStorage(),
 		persist: true,
 	});
 	return singletonStore;
@@ -521,13 +545,16 @@ export function pasteFromClipboard(clipboardContent: string) {
 		void deserializePrefab(clipboardContent.trim())
 			.then((prefab) => {
 				const { editor } = getState();
-				const gridSnappedCenter = editor.gridCellSize > 0
-					? {
-						x: Math.round(editor.position.x / editor.gridCellSize) * editor.gridCellSize,
-						y: Math.round(editor.position.y / editor.gridCellSize) * editor.gridCellSize,
-					}
-					: { ...editor.position };
-				const centered = centerEntities(prefab, gridSnappedCenter) as Array<Record<string, unknown>>;
+				// around the view centre, moved by whole grid cells: what was on the grid stays on it (centring on a
+				// grid point put copies an odd number of cells wide half a cell off)
+				const { top, right, bottom, left } = getBounds(prefab);
+				const copiedCenter = { x: (left + right) / 2, y: (top + bottom) / 2 };
+				const offset = snapToGrid(
+					{ x: editor.position.x - copiedCenter.x, y: editor.position.y - copiedCenter.y },
+					editor.gridCellSize,
+				);
+				const target = { x: copiedCenter.x + offset.x, y: copiedCenter.y + offset.y };
+				const centered = centerEntities(prefab, target) as Array<Record<string, unknown>>;
 				const entities = centered.map(deserializeEntity);
 				dispatch(addEntities(entities));
 				dispatch(selectAndCleanEntities(entities.map((e) => e.id)));

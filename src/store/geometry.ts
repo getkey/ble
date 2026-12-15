@@ -230,6 +230,20 @@ export function entityAsSat(entity: EditorEntity): { kind: 'circle'; circle: Cir
 }
 
 export function entityAsAabb(entity: EditorEntity): Box {
+	// a polygon's box comes straight from its vertices: no convex decomposition (this runs on every drag frame)
+	if (isPolygonEntity(entity)) {
+		let minX = Infinity;
+		let minY = Infinity;
+		let maxX = -Infinity;
+		let maxY = -Infinity;
+		for (const { x, y } of entity.params.vertices) {
+			minX = Math.min(minX, x);
+			minY = Math.min(minY, y);
+			maxX = Math.max(maxX, x);
+			maxY = Math.max(maxY, y);
+		}
+		return new Box(new Vector(minX, minY), maxX - minX, maxY - minY);
+	}
 	const sat = entityAsSat(entity);
 	if (sat.kind === 'circle') {
 		return (sat.circle as unknown as { getAABBAsBox(): Box }).getAABBAsBox();

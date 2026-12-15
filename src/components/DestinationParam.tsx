@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLink } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
-import { setDoorDestination } from '../store/levelSlice';
+import { setDoorDestination, startUndoGroup, stopUndoGroup } from '../store/levelSlice';
 import { doorDestinationRegex } from '../store/types';
 
 type Props = {
@@ -35,7 +35,13 @@ const DestinationParam: FunctionComponent<Props> = ({ entityId, destination: pro
 		}
 	};
 
+	// typing the destination is one undo step, like the other fields
+	const onFocus = (): void => {
+		dispatch(startUndoGroup());
+	};
+
 	const onBlur = (ev: FocusEvent<HTMLInputElement>): void => {
+		dispatch(stopUndoGroup());
 		const valid = ev.target.checkValidity();
 		if (!valid) {
 			ev.target.setCustomValidity(t('destination_validation'));
@@ -55,6 +61,7 @@ const DestinationParam: FunctionComponent<Props> = ({ entityId, destination: pro
 				onChange={onChange}
 				placeholder="https://bombhopper.io/?level=b3cd72ad-e47c-4aac-a720-3ea871d0330c"
 				pattern={doorDestinationRegex.source}
+				onFocus={onFocus}
 				onBlur={onBlur}
 			/>
 		</label>

@@ -1,7 +1,7 @@
 import React, { type ChangeEvent, type FocusEvent, type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
-import { faRedo, faUndo } from '@fortawesome/free-solid-svg-icons';
+import { faArrowRotateLeft, faArrowRotateRight } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
@@ -154,12 +154,12 @@ const MenuBar: FunctionComponent = () => {
 			</Line>
 			<Line>
 				<Button onClick={onUndo} disabled={!canUndo}>
-					<FontAwesomeIcon icon={faUndo} />
+					<FontAwesomeIcon icon={faArrowRotateLeft} />
 					&#32;
 					{t('undo')}
 				</Button>
 				<Button onClick={onRedo} disabled={!canRedo}>
-					<FontAwesomeIcon icon={faRedo} />
+					<FontAwesomeIcon icon={faArrowRotateRight} />
 					&#32;
 					{t('redo')}
 				</Button>

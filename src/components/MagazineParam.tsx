@@ -478,7 +478,7 @@ const MagazineParam: FunctionComponent<Props> = ({ entityId, magazine, onInfinit
 	/** The side (on screen) of tile `index` where the dragged tile would land */
 	const dropOn = (index: number): 'left' | 'right' | null => {
 		if (!drag?.active) return null;
-		const [before, after]: Array<'left' | 'right'> = drag.rtl ? ['right', 'left'] : ['left', 'right'];
+		const [before, after]: ['left' | 'right', 'left' | 'right'] = drag.rtl ? ['right', 'left'] : ['left', 'right'];
 		if (drag.insertAt === index) return before;
 		if (index === magazine.length - 1 && drag.insertAt === magazine.length) return after;
 		return null;
@@ -539,7 +539,7 @@ const MagazineParam: FunctionComponent<Props> = ({ entityId, magazine, onInfinit
 					})),
 					{
 						key: 'infinite',
-						icon: <FontAwesomeIcon icon={faInfinity} fixedWidth />,
+						icon: <FontAwesomeIcon icon={faInfinity} />,
 						label: t('ammo_infinite'),
 						separatorBefore: true,
 						onSelect: onInfinite,
@@ -547,7 +547,7 @@ const MagazineParam: FunctionComponent<Props> = ({ entityId, magazine, onInfinit
 				]}
 			>
 				<FontAwesomeIcon icon={faPlus} />
-				<FontAwesomeIcon icon={faCaretDown} />
+				<FontAwesomeIcon icon={faCaretDown} widthAuto />
 			</ShotMenu>
 		</Strip>
 	);

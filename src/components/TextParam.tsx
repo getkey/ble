@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import languages from 'iso-639-1';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faAlignLeft, faLanguage, faTextHeight, faTrashAlt } from '@fortawesome/free-solid-svg-icons';
+import { faAlignLeft, faLanguage, faTextHeight, faTrashCan } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
 import { useUndoGroupHandlers } from '../hooks/useUndoGroupHandlers';
@@ -100,7 +100,7 @@ const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 										onClick={(): void => onRemoveLanguage(code)}
 										title={t('remove_language')}
 									>
-										<FontAwesomeIcon icon={faTrashAlt} />
+										<FontAwesomeIcon icon={faTrashCan} />
 									</DangerButton>
 								)}
 							</div>

@@ -1,7 +1,7 @@
 import React, { type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faTrashAlt } from '@fortawesome/free-solid-svg-icons';
+import { faTrashCan } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
 import { entityLabelKey, isPolygonEntity } from '../store/geometry';
@@ -74,7 +74,7 @@ const ParamsBox: FunctionComponent = () => {
 				<VerticesParam vertices={selectedEntity.params.vertices} />
 			)}
 			<DangerButton onClick={onDelete}>
-				<FontAwesomeIcon icon={faTrashAlt} />
+				<FontAwesomeIcon icon={faTrashCan} />
 				&#32;
 				{t('delete_entity')}
 			</DangerButton>

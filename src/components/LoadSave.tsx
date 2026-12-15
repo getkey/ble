@@ -2,7 +2,7 @@ import React, { Fragment, type ChangeEvent, type FunctionComponent } from 'react
 import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faFolderOpen, faPlay, faSave, faUpload } from '@fortawesome/free-solid-svg-icons';
+import { faFloppyDisk, faFolderOpen, faPlay, faUpload } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch, useEditorStore } from '../hooks/useEditorStore';
 import { useEditorHost } from '../hooks/useHost';
@@ -109,7 +109,7 @@ const LoadSave: FunctionComponent = () => {
 				{t('import')}<input accept="application/json" type="file" onChange={onLoad} />
 			</FilePicker>
 			<Button onClick={onSave}>
-				<FontAwesomeIcon icon={faSave} />
+				<FontAwesomeIcon icon={faFloppyDisk} />
 				&#32;
 				{t('export')}
 			</Button>

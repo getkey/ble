@@ -1,7 +1,7 @@
 import React, { type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faHome } from '@fortawesome/free-solid-svg-icons';
+import { faHouse } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorHost } from '../hooks/useHost';
 import { Button } from '../utils/buttons';
@@ -15,7 +15,7 @@ const HomeButton: FunctionComponent = () => {
 
 	return (
 		<Button onClick={onHome}>
-			<FontAwesomeIcon icon={faHome} />
+			<FontAwesomeIcon icon={faHouse} />
 			&#32;
 			{t('home')}
 		</Button>

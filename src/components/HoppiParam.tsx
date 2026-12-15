@@ -94,7 +94,7 @@ const HoppiParam: FunctionComponent<Props> = ({ hoppi }) => {
 					onSelect: () => switchFromMenu({ magazine: [ammo.infinite] }),
 				}]}
 			>
-				<FontAwesomeIcon icon={faCaretDown} />
+				<FontAwesomeIcon icon={faCaretDown} widthAuto />
 			</ShotMenu>
 		</Row>
 	);

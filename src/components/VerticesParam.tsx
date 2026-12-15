@@ -1,7 +1,7 @@
 import React, { type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faTrashAlt } from '@fortawesome/free-solid-svg-icons';
+import { faTrashCan } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
 import { removeVerticesChecked } from '../store/index';
@@ -25,7 +25,7 @@ const VerticesParam: FunctionComponent<Props> = ({ vertices }) => {
 				.filter(({ vertex }) => selectedSet.has(vertex.id))
 				.map(({ vertex, i }) => (
 					<DangerButton key={vertex.id} onClick={() => dispatch(removeVerticesChecked([vertex.id]))}>
-						<FontAwesomeIcon icon={faTrashAlt} />
+						<FontAwesomeIcon icon={faTrashCan} />
 						&#32;
 						{t('delete_vertex', { index: i + 1, x: vertex.x, y: vertex.y })}
 					</DangerButton>

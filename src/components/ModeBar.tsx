@@ -2,7 +2,7 @@ import React, { useEffect, useId, useState, type ChangeEvent, type FunctionCompo
 import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faDrawPolygon, faHandRock, faMousePointer, faShapes, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
+import { faArrowPointer, faDrawPolygon, faHandBackFist, faShapes, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 
 import { darkSlateGray, selectColor } from '../config';
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
@@ -51,8 +51,8 @@ const RadioButton = styled.input`
 `;
 
 const icons: Record<EditorMode, IconDefinition> = {
-	[EditorMode.select]: faMousePointer,
-	[EditorMode.pan]: faHandRock,
+	[EditorMode.select]: faArrowPointer,
+	[EditorMode.pan]: faHandBackFist,
 	[EditorMode.addBlock]: faShapes,
 	[EditorMode.addVertex]: faDrawPolygon,
 };
@@ -128,7 +128,7 @@ const ModeBar: FunctionComponent = () => {
 							title={t(modeLabelKeys[availableMode])}
 							onClick={isAdd ? onAddLabelClick : undefined}
 						>
-							<FontAwesomeIcon icon={icons[availableMode]} fixedWidth />
+							<FontAwesomeIcon icon={icons[availableMode]} />
 						</Label>
 						{isAdd && mode === EditorMode.addBlock && addMenuOpen && (
 							<AddTypeMenu onPicked={() => setAddMenuOpen(false)} />

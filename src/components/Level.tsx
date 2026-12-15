@@ -1,4 +1,5 @@
 import React, { useEffect, type FunctionComponent, type ReactNode } from 'react';
+import { shallowEqual } from 'react-redux';
 import { useApplication } from '@pixi/react';
 import type { FederatedPointerEvent } from 'pixi.js';
 
@@ -18,7 +19,13 @@ type Props = {
 };
 
 const Level: FunctionComponent<Props> = ({ children, onBackgroundPointerDown }) => {
-	const editor = useEditorSelector((state) => state.editor);
+	const editor = useEditorSelector((state) => ({
+		position: state.editor.position,
+		scale: state.editor.scale,
+		renderZone: state.editor.renderZone,
+		mode: state.editor.mode,
+		panning: state.editor.panning,
+	}), shallowEqual);
 	const cameraPos = getCameraPos(editor.renderZone);
 	const placementBlocked = usePlacementPreview()?.blocked ?? false;
 	const cursor = getGlobalCursor(editor.mode, editor.panning, placementBlocked);

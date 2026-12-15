@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { createSelector } from '@reduxjs/toolkit';
 
-import { computePlacement, draftOrPending, selectDrawTarget, type Placement } from '../store/index';
+import { computePlacement, draftOrPending, selectDrawTarget, type EditorRootState, type Placement } from '../store/index';
 import type { Vertex } from '../store/types';
 import { EditorMode } from '../types/editor';
 import type IPoint from '../types/point';
@@ -18,15 +18,16 @@ export type PlacementPreview = {
 	blocked: boolean;
 };
 
-/** What the next add-mode click would do at the (grid-snapped) pointer, or null when there's nothing to preview. */
-export function usePlacementPreview(): PlacementPreview | null {
-	const mode = useEditorSelector((state) => state.editor.mode);
-	const cursor = useEditorSelector((state) => state.editor.drawCursor);
-	const draft = useEditorSelector((state) => state.editor.draft);
-	const vertexSelectionIds = useEditorSelector((state) => state.editor.vertexSelectionIds);
-	const target = useEditorSelector(selectDrawTarget);
-
-	return useMemo(() => {
+/** Memoized for the whole store: the camera (for the cursor) and the ghost (DrawPreview) share one computation. */
+const selectPlacementPreview = createSelector(
+	[
+		(state: EditorRootState) => state.editor.mode,
+		(state: EditorRootState) => state.editor.drawCursor,
+		(state: EditorRootState) => state.editor.draft,
+		(state: EditorRootState) => state.editor.vertexSelectionIds,
+		selectDrawTarget,
+	],
+	(mode, cursor, draft, vertexSelectionIds, target): PlacementPreview | null => {
 		if (cursor === null) return null;
 		if (mode === EditorMode.addBlock) {
 			return { mode, cursor, vertices: [], anchorId: null, placement: { kind: 'none' }, blocked: false };
@@ -36,5 +37,10 @@ export function usePlacementPreview(): PlacementPreview | null {
 		const placement = computePlacement(drawing, cursor);
 		const blocked = placement.kind === 'blocked' || (placement.kind === 'close' && !placement.closable);
 		return { mode, cursor, vertices: drawing?.vertices ?? [], anchorId: drawing?.anchorId ?? null, placement, blocked };
-	}, [mode, cursor, draft, vertexSelectionIds, target]);
+	},
+);
+
+/** What the next add-mode click would do at the (grid-snapped) pointer, or null when there's nothing to preview. */
+export function usePlacementPreview(): PlacementPreview | null {
+	return useEditorSelector(selectPlacementPreview);
 }

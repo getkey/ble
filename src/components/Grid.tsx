@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState, type FunctionComponent } from 'react';
+import { shallowEqual } from 'react-redux';
 import { useApplication } from '@pixi/react';
 import { Graphics, Rectangle, type FederatedPointerEvent, type Texture } from 'pixi.js';
 
@@ -11,11 +12,20 @@ type Props = {
 };
 
 const Grid: FunctionComponent<Props> = ({ onBackgroundPointerDown }) => {
-	const editor = useEditorSelector((state) => state.editor);
+	// only what the grid depends on: not the selection, the cursor…
+	const camera = useEditorSelector((state) => ({
+		position: state.editor.position,
+		scale: state.editor.scale,
+		renderZone: state.editor.renderZone,
+		gridCellSize: state.editor.gridCellSize,
+	}), shallowEqual);
 	const { app, isInitialised } = useApplication();
 	const [texture, setTexture] = useState<Texture | null>(null);
 
-	const { gridCellSize, scale, renderZone } = editor;
+	const { gridCellSize, scale, renderZone } = camera;
+	// the grid lines should grow when small scale so they don't disappear; the texture only changes with them, not on
+	// every zoom step
+	const lineWidth = Math.min(Math.max(1, Math.ceil(1 / scale)), gridCellSize);
 
 	useEffect(() => {
 		if (!isInitialised || !app.renderer || gridCellSize <= 0) {
@@ -24,8 +34,6 @@ const Grid: FunctionComponent<Props> = ({ onBackgroundPointerDown }) => {
 		}
 
 		const graphics = new Graphics();
-		// the grid lines should grow when small scale so they don't disappear
-		const lineWidth = Math.min(Math.max(1, Math.ceil(1 / scale)), gridCellSize);
 		// draw crisp left + top edges strictly inside [0, gridCellSize) x [0, gridCellSize)
 		graphics
 			.rect(0, 0, lineWidth, gridCellSize)
@@ -49,9 +57,9 @@ const Grid: FunctionComponent<Props> = ({ onBackgroundPointerDown }) => {
 			// Defer GPU disposal by one frame so TilingSprite swaps to the next texture first
 			requestAnimationFrame(() => generated.destroy(true));
 		};
-	}, [app, isInitialised, gridCellSize, scale]);
+	}, [app, isInitialised, gridCellSize, lineWidth]);
 
-	const topLeft = screenToWorld(editor, { x: 0, y: 0 });
+	const topLeft = screenToWorld(camera, { x: 0, y: 0 });
 	const viewWidth = renderZone.width / scale;
 	const viewHeight = renderZone.height / scale;
 

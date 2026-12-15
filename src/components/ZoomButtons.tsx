@@ -4,6 +4,9 @@ import styled from '@emotion/styled';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
 import { zoomBy } from '../store/editorSlice';
+
+// in then out comes back to the same zoom
+const ZOOM_STEP = 1.1;
 import ButtonReset from './ButtonReset';
 
 const Container = styled.div`
@@ -34,9 +37,9 @@ const ZoomButtons: FunctionComponent = () => {
 
 	return (
 		<Container>
-			<Button title={t('zoom_in')} aria-label={t('zoom_in')} onClick={(): void => { dispatch(zoomBy(1.1)); }}>+</Button>
+			<Button title={t('zoom_in')} aria-label={t('zoom_in')} onClick={(): void => { dispatch(zoomBy(ZOOM_STEP)); }}>+</Button>
 			<Separator />
-			<Button title={t('zoom_out')} aria-label={t('zoom_out')} onClick={(): void => { dispatch(zoomBy(0.9)); }}>-</Button>
+			<Button title={t('zoom_out')} aria-label={t('zoom_out')} onClick={(): void => { dispatch(zoomBy(1 / ZOOM_STEP)); }}>-</Button>
 		</Container>
 	);
 };

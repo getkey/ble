@@ -20,6 +20,27 @@ const primaryColorShadowStr = primaryColorShadow.formatRgb();
 const primaryColorDarkStr = color(hexToString(primaryColor))!.darker(0.75).formatRgb();
 const primaryColorDarkerStr = color(hexToString(primaryColor))!.darker(2).formatRgb();
 
+/** The keyboard focus, for anything focusable (browsers show it for keyboard use, not clicks) */
+export const focusRingCss = css`
+	&:focus-visible {
+		outline: 2px solid ${accentColorStr};
+		outline-offset: 2px;
+	}
+`;
+
+/** Hidden from sight, still focusable and read by screen readers (unlike display: none) */
+export const visuallyHiddenCss = css`
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+`;
+
 export const activeButtonCss = css`
 	background-color: ${primaryColorDarkStr};
 	color: ${darkSlateGrayStr};
@@ -35,16 +56,18 @@ export const buttonCss = css`
 	border-radius: 4px;
 	cursor: pointer;
 	transition: background-color 0.1s, color 0.1s, transform 0.05s;
-	font-family: sans;
+	font-family: inherit;
 	box-shadow: 0 0 5px ${primaryColorShadowStr}, inset 0 0 5px ${primaryColorShadowStr};
 
-	&:hover {
+	&:hover:not(:disabled) {
 		transform: scale(1.05);
 	}
 
-	&:active {
+	&:active:not(:disabled) {
 		${activeButtonCss}
 	}
+
+	${focusRingCss}
 
 	&:disabled {
 		border-color: grey;

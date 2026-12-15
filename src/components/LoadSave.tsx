@@ -10,7 +10,9 @@ import { useEditorHost } from '../hooks/useHost';
 import { selectLevel } from '../store/index';
 import { replaceLevel } from '../store/levelSlice';
 import type { SerializedLevel } from '../types/snapshot';
-import { buttonCss } from '../utils/buttons';
+import { selectColor } from '../config';
+import { buttonCss, visuallyHiddenCss } from '../utils/buttons';
+import { hexToString } from '../utils/color';
 import { toFilename } from '../utils/io';
 import { InvalidLevelError, validateLevel, withClampedTimings } from '../utils/level';
 import { deserializeLevel, exportableLevel } from '../utils/snapshot';
@@ -18,8 +20,14 @@ import { deserializeLevel, exportableLevel } from '../utils/snapshot';
 const FilePicker = styled.label`
 	${buttonCss};
 
+	/* focusable (Tab, then Enter or Space opens the file dialog), but out of sight */
 	& > input[type=file] {
-		display: none;
+		${visuallyHiddenCss}
+	}
+
+	&:has(> input:focus-visible) {
+		outline: 2px solid ${hexToString(selectColor)};
+		outline-offset: 2px;
 	}
 `;
 

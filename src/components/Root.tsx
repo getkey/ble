@@ -78,6 +78,9 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 					<Application
 						background={0x121f1f}
 						antialias
+						// sharp on high-density screens: drawn at the device's pixels, sized in CSS pixels
+						resolution={window.devicePixelRatio || 1}
+						autoDensity
 						resizeTo={canvasContainerRef}
 						onInit={handleInit}
 					>

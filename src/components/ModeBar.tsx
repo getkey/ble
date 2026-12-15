@@ -1,25 +1,27 @@
-import React, { Fragment, type ChangeEvent, type FunctionComponent } from 'react';
+import React, { useEffect, useId, useState, type ChangeEvent, type FunctionComponent, type KeyboardEvent, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faDrawPolygon, faHandRock, faMousePointer } from '@fortawesome/free-solid-svg-icons';
+import { faDrawPolygon, faHandRock, faMousePointer, faShapes, type IconDefinition } from '@fortawesome/free-solid-svg-icons';
 
-import { darkSlateGray } from '../config';
+import { darkSlateGray, selectColor } from '../config';
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
 import { setMode } from '../store/editorSlice';
 import { finishDrawing, selectAvailableModes } from '../store/index';
 import { EditorMode } from '../types/editor';
-import { buttonCss, primaryButtonCss } from '../utils/buttons';
+import { buttonCss, primaryButtonCss, visuallyHiddenCss } from '../utils/buttons';
 import { hexToString } from '../utils/color';
-import AddButton from './AddButton';
+import AddTypeMenu from './AddTypeMenu';
 
 const RadioGroup = styled.div`
 	display: inline-flex;
-	list-style-type: none;
-	border: none;
-	margin: 0;
-	padding: 0;
 	align-items: center;
+`;
+
+/** One mode: its radio, its button-looking label, and for "add" the type menu, anchored under the button */
+const ModeItem = styled.span`
+	position: relative;
+	display: inline-flex;
 `;
 
 const Label = styled.label`
@@ -34,28 +36,25 @@ const Label = styled.label`
 	}
 `;
 
+// out of sight but focusable: Tab reaches the group, arrow keys change the mode
 const RadioButton = styled.input`
-	display: none;
+	${visuallyHiddenCss}
+
 	&:checked + label {
 		${primaryButtonCss}
 	}
+
+	&:focus-visible + label {
+		outline: 2px solid ${hexToString(selectColor)};
+		outline-offset: 2px;
+	}
 `;
 
-const SelectButton: FunctionComponent<{ selected: boolean }> = () => (
-	<FontAwesomeIcon icon={faMousePointer} fixedWidth />
-);
-const PanButton: FunctionComponent<{ selected: boolean }> = () => (
-	<FontAwesomeIcon icon={faHandRock} fixedWidth />
-);
-const AddVertexButton: FunctionComponent<{ selected: boolean }> = () => (
-	<FontAwesomeIcon icon={faDrawPolygon} />
-);
-
-const icons = {
-	[EditorMode.select]: SelectButton,
-	[EditorMode.pan]: PanButton,
-	[EditorMode.addBlock]: AddButton,
-	[EditorMode.addVertex]: AddVertexButton,
+const icons: Record<EditorMode, IconDefinition> = {
+	[EditorMode.select]: faMousePointer,
+	[EditorMode.pan]: faHandRock,
+	[EditorMode.addBlock]: faShapes,
+	[EditorMode.addVertex]: faDrawPolygon,
 };
 
 const modeLabelKeys: Record<EditorMode, string> = {
@@ -67,9 +66,17 @@ const modeLabelKeys: Record<EditorMode, string> = {
 
 const ModeBar: FunctionComponent = () => {
 	const { t } = useTranslation();
+	// ids unique in the page, should a host show two editors
+	const idPrefix = useId();
 	const mode = useEditorSelector((state) => state.editor.mode);
 	const availableModes = useEditorSelector(selectAvailableModes);
 	const dispatch = useEditorDispatch();
+	// the type menu opens on entering the "add" mode; pressing its button again toggles it
+	const [addMenuOpen, setAddMenuOpen] = useState(mode === EditorMode.addBlock);
+
+	useEffect(() => {
+		setAddMenuOpen(mode === EditorMode.addBlock);
+	}, [mode]);
 
 	function onChange(ev: ChangeEvent<HTMLInputElement>): void {
 		if (!availableModes.some((allowedMode: EditorMode) => allowedMode === ev.target.value)) {
@@ -84,28 +91,49 @@ const ModeBar: FunctionComponent = () => {
 		dispatch(setMode(newMode));
 	}
 
+	function onAddLabelClick(ev: MouseEvent<HTMLLabelElement>): void {
+		if (mode !== EditorMode.addBlock) return;
+		ev.preventDefault();
+		setAddMenuOpen((open) => !open);
+	}
+
+	function onAddRadioKeyDown(ev: KeyboardEvent<HTMLInputElement>): void {
+		if (mode === EditorMode.addBlock && ev.key === 'Enter') {
+			ev.preventDefault();
+			setAddMenuOpen((open) => !open);
+		}
+	}
+
 	return (
 		<RadioGroup>
 			{availableModes.map((availableMode: EditorMode) => {
-				const selected = availableMode === mode;
-				const Component = icons[availableMode];
+				const id = `${idPrefix}-${availableMode}`;
+				const isAdd = availableMode === EditorMode.addBlock;
 				return (
-					<Fragment key={availableMode}>
+					<ModeItem key={availableMode}>
 						<RadioButton
-							id={`editor-mode-${availableMode}`}
+							id={id}
 							type="radio"
-							name="editor-mode"
+							name={`${idPrefix}-mode`}
 							value={availableMode}
-							checked={selected}
+							checked={availableMode === mode}
 							onChange={onChange}
+							onKeyDown={isAdd ? onAddRadioKeyDown : undefined}
+							aria-label={t(modeLabelKeys[availableMode])}
+							aria-haspopup={isAdd ? 'true' : undefined}
+							aria-expanded={isAdd ? addMenuOpen : undefined}
 						/>
 						<Label
-							htmlFor={`editor-mode-${availableMode}`}
+							htmlFor={id}
 							title={t(modeLabelKeys[availableMode])}
+							onClick={isAdd ? onAddLabelClick : undefined}
 						>
-							<Component selected={selected} />
+							<FontAwesomeIcon icon={icons[availableMode]} fixedWidth />
 						</Label>
-					</Fragment>
+						{isAdd && mode === EditorMode.addBlock && addMenuOpen && (
+							<AddTypeMenu onPicked={() => setAddMenuOpen(false)} />
+						)}
+					</ModeItem>
 				);
 			})}
 		</RadioGroup>

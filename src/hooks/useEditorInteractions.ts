@@ -63,6 +63,14 @@ import { cancelDrag, isDragging, startDrag } from './dragTracker';
 import { useEditorStore } from './useEditorStore';
 
 const DOUBLE_CLICK_MS = 400;
+/** A mouse wheel notch (~100 px) zooms by ~10% */
+const WHEEL_ZOOM_PER_PIXEL = 0.001;
+const ARROW_DIRECTIONS: Partial<Record<string, { x: number; y: number }>> = {
+	ArrowLeft: { x: -1, y: 0 },
+	ArrowRight: { x: 1, y: 0 },
+	ArrowUp: { x: 0, y: -1 },
+	ArrowDown: { x: 0, y: 1 },
+};
 const DOUBLE_CLICK_DISTANCE = 6; // screen pixels
 
 function isAddMode(mode: EditorMode): boolean {
@@ -104,6 +112,10 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 
 		const updateSize = () => {
 			const rect = canvas.getBoundingClientRect();
+			const { renderZone } = store.getState().editor;
+			if (rect.x === renderZone.x && rect.y === renderZone.y && rect.width === renderZone.width && rect.height === renderZone.height) {
+				return;
+			}
 			store.dispatch(setScreenSize({
 				x: rect.x,
 				y: rect.y,
@@ -116,12 +128,19 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 		const resizeObserver = new ResizeObserver(updateSize);
 		resizeObserver.observe(canvas);
 		window.addEventListener('resize', updateSize);
+		// embedded in a page that scrolls, the canvas moves without resizing: pointer positions use where it is
+		window.addEventListener('scroll', updateSize, { capture: true, passive: true });
 
 		const onWheel = (ev: WheelEvent) => {
 			ev.preventDefault();
-			// read https://github.com/facebook/react/pull/505#issuecomment-31300604 before touching this line
-			const factor = 1 + -0.1 * Math.sign(ev.deltaY);
-			store.dispatch(zoomBy(factor));
+			// proportional to how far the wheel turned (a trackpad sends many small steps, a mouse notch ~100 px)
+			const pixels = ev.deltaY * (ev.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : ev.deltaMode === WheelEvent.DOM_DELTA_PAGE ? 400 : 1);
+			const rect = canvas.getBoundingClientRect();
+			store.dispatch(zoomBy({
+				factor: Math.exp(-pixels * WHEEL_ZOOM_PER_PIXEL),
+				// the point under the pointer stays under it
+				screenPos: { x: ev.clientX - rect.x, y: ev.clientY - rect.y },
+			}));
 		};
 
 		const onCanvasPointerDown = (ev: PointerEvent) => {
@@ -170,7 +189,21 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 				} else if (editor.mode === EditorMode.addBlock) {
 					ev.preventDefault();
 					store.dispatch(setMode(EditorMode.select));
+				} else if (ev.key === 'Escape' && editor.mode === EditorMode.select && !isDragging(store)) {
+					ev.preventDefault();
+					store.dispatch(selectAndCleanEntities([]));
 				}
+				return;
+			}
+
+			// arrow keys move the selection by a grid cell (a pixel without a grid, or with Alt)
+			const arrow = ARROW_DIRECTIONS[ev.key];
+			if (arrow) {
+				if (editor.mode !== EditorMode.select || editor.selectionIds.length === 0 || isDragging(store)) return;
+				ev.preventDefault();
+				const step = ev.altKey || editor.gridCellSize <= 0 ? 1 : editor.gridCellSize;
+				// in visual directions: ← is left in Arabic too, the level isn't mirrored
+				store.dispatch(moveEntities({ ids: editor.selectionIds, dx: arrow.x * step, dy: arrow.y * step }));
 				return;
 			}
 
@@ -217,6 +250,7 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 			cancelDrag(store);
 			resizeObserver.disconnect();
 			window.removeEventListener('resize', updateSize);
+			window.removeEventListener('scroll', updateSize, { capture: true });
 			canvas.removeEventListener('wheel', onWheel);
 			canvas.removeEventListener('pointerdown', onCanvasPointerDown);
 			canvas.removeEventListener('keydown', onCanvasKeyDown);

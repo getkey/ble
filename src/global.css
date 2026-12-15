@@ -28,3 +28,9 @@
 	height: 100%;
 	outline: none;
 }
+
+/* keyboard focus on the canvas (Tab), not after a click */
+.ble-canvas canvas:focus-visible {
+	outline: 2px solid #ec407a; /* selectColor */
+	outline-offset: -2px;
+}

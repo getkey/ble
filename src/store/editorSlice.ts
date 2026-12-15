@@ -90,8 +90,24 @@ export const editorSlice = createSlice({
 		setScale(state, action: PayloadAction<number>) {
 			state.scale = action.payload;
 		},
-		zoomBy(state, action: PayloadAction<number>) {
-			state.scale *= action.payload;
+		/**
+		 * Zooms by `factor` (clamped to [MIN_SCALE, MAX_SCALE]), keeping the world point under `screenPos` (canvas
+		 * pixels) where it is, or the view centre without one.
+		 */
+		zoomBy(state, action: PayloadAction<number | { factor: number; screenPos: IPoint }>) {
+			const { factor, screenPos } = typeof action.payload === 'number'
+				? { factor: action.payload, screenPos: undefined }
+				: action.payload;
+			const scale = Math.min(Math.max(state.scale * factor, MIN_SCALE), MAX_SCALE);
+			if (screenPos) {
+				const before = screenToWorld(state, screenPos);
+				const after = screenToWorld({ ...state, scale }, screenPos);
+				state.position = {
+					x: state.position.x + before.x - after.x,
+					y: state.position.y + before.y - after.y,
+				};
+			}
+			state.scale = scale;
 		},
 		setMode(state, action: PayloadAction<EditorMode>) {
 			state.mode = action.payload;
@@ -334,6 +350,10 @@ export const {
 	clearVertexSelection,
 	pruneSelection,
 } = editorSlice.actions;
+
+/** The zoom range: far enough out to see a big level, in enough to place points precisely */
+export const MIN_SCALE = 0.05;
+export const MAX_SCALE = 20;
 
 export function getCameraPos(renderZone: RenderZone): IPoint {
 	return {

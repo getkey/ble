@@ -134,17 +134,25 @@ export function createEditorStore(options?: {
 export type EditorStore = ReturnType<typeof createEditorStore>;
 export type EditorDispatch = EditorStore['dispatch'];
 
-function loadInitialLevelFromStorage(): LevelState {
+/**
+ * The saved level, or the default one. A saved level that can't be read is offered for download, then replaced by the
+ * default in storage at once: saving only happens on a change, so otherwise every start would ask again (#45).
+ */
+export function loadInitialLevelFromStorage(): LevelState {
 	let stored: unknown = null;
+	let broken = false;
 	try {
 		stored = getStorage(levelStorageKey);
 	} catch (err) {
+		broken = true;
 		alert(editorI18n.t('alert_invalid_level', { error: err instanceof Error ? err.message : String(err) }));
 	}
-	if (stored !== null && typeof stored === 'object') {
+	if (stored !== null) {
 		try {
+			if (typeof stored !== 'object') throw new Error('not a level');
 			return parseLevel(stored);
 		} catch (err) {
+			broken = true;
 			console.warn('The saved level is invalid', err);
 			if (window.confirm(editorI18n.t('confirm_corrupted_level'))) {
 				const blob = new Blob([JSON.stringify(stored)], { type: 'application/json; charset=utf-8' });
@@ -152,6 +160,7 @@ function loadInitialLevelFromStorage(): LevelState {
 			}
 		}
 	}
+	if (broken) setStorage(levelStorageKey, sampleLevel);
 	return deserializeLevel(sampleLevel as Record<string, unknown>);
 }
 

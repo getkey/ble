@@ -30,7 +30,7 @@ import {
 import type { BlockEntity } from './types';
 import { levelStorageKey } from '../config';
 import { exportableLevel } from '../utils/snapshot';
-import { getStorage } from '../utils/storage';
+import { getStorage, setStorage } from '../utils/storage';
 import {
 	createEditorStore,
 	LEVEL_SAVE_DELAY_MS,
@@ -39,6 +39,7 @@ import {
 	selectEditorCanRedo,
 	finishDrawing,
 	getPlacement,
+	loadInitialLevelFromStorage,
 	loadLevelAndCenter,
 	pasteFromClipboard,
 	placeVertexAt,
@@ -954,5 +955,24 @@ describe('view centre on load', () => {
 		expect(store.getState().editor.position).toEqual({ x: -300, y: 9_000 });
 		store.dispatch(loadLevelAndCenter({ name: 'Empty', timings: [0, 0], entities: [] }));
 		expect(store.getState().editor.position).toEqual({ x: 400, y: 600 });
+	});
+});
+
+describe('a saved level that can’t be read (#45)', () => {
+	test('is replaced by the default level in storage, so the next start doesn’t ask again', () => {
+		const confirm = vi.fn(() => false);
+		vi.stubGlobal('window', { confirm });
+		vi.spyOn(console, 'warn').mockImplementation(() => {});
+		try {
+			setStorage(levelStorageKey, { entities: 'not a list' });
+			loadInitialLevelFromStorage();
+			expect(confirm).toHaveBeenCalledTimes(1);
+			expect(getStorage(levelStorageKey)).toEqual(sampleLevel);
+			loadInitialLevelFromStorage();
+			expect(confirm).toHaveBeenCalledTimes(1);
+		} finally {
+			vi.unstubAllGlobals();
+			vi.restoreAllMocks();
+		}
 	});
 });

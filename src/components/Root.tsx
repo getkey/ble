@@ -9,7 +9,7 @@ import { useEditorInteractions } from '../hooks/useEditorInteractions';
 import { EditorReduxContext, useEditorDispatch } from '../hooks/useEditorStore';
 import { EditorHostContext, type EditorHostCallbacks } from '../hooks/useHost';
 import { editorI18n, isRtlLanguage, resolveLanguage } from '../i18n';
-import { setFontLoaded, setPosition } from '../store/editorSlice';
+import { setFontLoaded, setPosition, setScale, startScale } from '../store/editorSlice';
 import { getEditorStore, loadLevelAndCenter, type EditorStore } from '../store/index';
 import { loadEditorFont } from '../utils/font';
 import { initLevelWasm } from '../utils/level';
@@ -51,6 +51,13 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 	const dir = isRtlLanguage(activeLang) ? 'rtl' : 'ltr';
 
 	useEditorInteractions(canvas);
+
+	// each time the editor opens, the game's zoom for this screen (the editor's state outlives it), except coming back
+	// from testing the level (viewCenter), in the middle of editing it
+	const openedFromTest = useRef(viewCenter !== undefined);
+	useEffect(() => {
+		if (!openedFromTest.current) dispatch(setScale(startScale(window.innerWidth, window.innerHeight)));
+	}, [dispatch]);
 
 	useEffect(() => {
 		let active = true;

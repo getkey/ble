@@ -64,7 +64,7 @@ export function createInitialEditorSliceState(gridCellSize = 60): EditorSliceSta
 	const height = typeof window !== 'undefined' ? window.innerHeight : 720;
 	return {
 		position: { ...DEFAULT_VIEW_CENTER },
-		scale: 1,
+		scale: startScale(width, height),
 		mode: EditorMode.select,
 		addType: AddType.normalBlock,
 		panning: false,
@@ -357,6 +357,15 @@ export const {
 /** The zoom range: far enough out to see a big level, in enough to place points precisely */
 export const MIN_SCALE = 0.05;
 export const MAX_SCALE = 20;
+
+/** The zoom the editor starts at: what the game shows on a screen this size (its minimum zoom included) */
+export function startScale(width: number, height: number): number {
+	const GOLDEN_RATIO = (1 + Math.sqrt(5)) / 2;
+	/** the game's view: a golden rectangle this wide fits the screen */
+	const GAME_VIEW_WIDTH = 1200;
+	const scale = width / height > GOLDEN_RATIO ? (height / GAME_VIEW_WIDTH) * GOLDEN_RATIO : width / GAME_VIEW_WIDTH;
+	return Math.max(0.5, scale);
+}
 
 export function getCameraPos(renderZone: RenderZone): IPoint {
 	return {

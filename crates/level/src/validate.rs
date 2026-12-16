@@ -4,8 +4,8 @@
 //! API and the editor run), kept identical so that a level is accepted exactly when it was before. The differences are in reporting: every problem is listed, each with the JSON pointer
 //! of where it is, instead of the first one.
 //!
-//! The game's own levels are older and don't all pass (blocks with an `angle`, door destinations that are level names):
-//! read those with [`crate::Level`], which is lenient.
+//! Levels saved before these rules may not pass (blocks with an `angle`, door destinations that aren't level ids): read
+//! those with [`crate::Level`], which is lenient.
 
 use serde::Serialize;
 use serde_json::{Map, Value};

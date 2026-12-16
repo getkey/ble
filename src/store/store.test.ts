@@ -24,6 +24,8 @@ import {
 	isPolygonValid,
 	isPolygonValidAfterMerge,
 	moveSlot,
+	normalizedEntities,
+	selectionAsAabb,
 } from './geometry';
 import type { BlockEntity } from './types';
 import { levelStorageKey } from '../config';
@@ -879,5 +881,48 @@ describe('Snapshot serialization & wasm validation', () => {
 		// as close to the view centre as the grid allows
 		const xs = pasted.params.vertices.map((v) => v.x);
 		expect((Math.min(...xs) + Math.max(...xs)) / 2).toBeCloseTo(1000, -2);
+	});
+});
+
+describe('normalizedEntities', () => {
+	const far = () => [
+		createDefaultEntity(AddType.normalBlock, { x: 1_000_020, y: -499_990 }, 60),
+		createDefaultEntity(AddType.normalBall, { x: 1_000_300, y: -499_700 }, 60),
+		createDefaultEntity(AddType.player, { x: 1_000_150, y: -499_800 }, 60),
+	];
+	const relative = (entities: ReturnType<typeof far>) => {
+		const { pos } = selectionAsAabb(entities);
+		return entities.map((e) => (isPolygonEntity(e)
+			? e.params.vertices.map((v) => [v.x - pos.x, v.y - pos.y])
+			: [e.params.x - pos.x, e.params.y - pos.y]));
+	};
+
+	test('moves the top-left corner into the first grid cell, by whole cells', () => {
+		const entities = far();
+		const before = selectionAsAabb(entities).pos;
+		const moved = normalizedEntities(entities, 60);
+		const { pos } = selectionAsAabb(moved);
+		expect(pos.x).toBeGreaterThanOrEqual(0);
+		expect(pos.x).toBeLessThan(60);
+		expect(pos.y).toBeGreaterThanOrEqual(0);
+		expect(pos.y).toBeLessThan(60);
+		expect(Math.abs((before.x - pos.x) % 60)).toBe(0);
+		expect(Math.abs((before.y - pos.y) % 60)).toBe(0);
+		expect(relative(moved)).toEqual(relative(entities));
+		// copies: the originals stay where they were
+		expect(selectionAsAabb(entities).pos).toEqual(before);
+	});
+
+	test('without a grid, by whole units', () => {
+		const moved = normalizedEntities(far(), 0);
+		const { pos } = selectionAsAabb(moved);
+		expect(pos.x).toBeGreaterThanOrEqual(0);
+		expect(pos.x).toBeLessThan(1);
+		expect(pos.y).toBeGreaterThanOrEqual(0);
+		expect(pos.y).toBeLessThan(1);
+	});
+
+	test('an empty level stays empty', () => {
+		expect(normalizedEntities([], 60)).toEqual([]);
 	});
 });

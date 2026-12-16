@@ -6,6 +6,7 @@ import { faFloppyDisk, faFolderOpen, faPlay, faUpload } from '@fortawesome/free-
 
 import { useEditorDispatch, useEditorStore } from '../hooks/useEditorStore';
 import { useEditorHost } from '../hooks/useHost';
+import { normalizedEntities } from '../store/geometry';
 import { selectLevel } from '../store/index';
 import { replaceLevel } from '../store/levelSlice';
 import type { SerializedLevel } from '../types/snapshot';
@@ -41,7 +42,10 @@ const LoadSave: FunctionComponent = () => {
 	/** The level as it leaves the editor, or null (after telling the user why) if it's invalid */
 	function validSnapshot(): SerializedLevel | null {
 		try {
-			return exportValidLevel(selectLevel(store.getState()));
+			// moved near (0,0); what's being edited (and its autosave) stays where it is
+			const state = store.getState();
+			const level = selectLevel(state);
+			return exportValidLevel({ ...level, entities: normalizedEntities(level.entities, state.editor.gridCellSize) });
 		} catch (err) {
 			console.error(err);
 			alert(t('alert_invalid_elements', { error: err instanceof Error ? err.message : JSON.stringify(err) }));

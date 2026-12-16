@@ -264,6 +264,25 @@ export function selectionAsAabb(entities: ReadonlyArray<EditorEntity>): Box {
 	return new Box(new Vector(topLeft.x, topLeft.y), bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
 }
 
+/**
+ * The entities moved so that their bounding box's top-left corner lands near (0,0): in [0, cell) on a grid (moved by
+ * whole cells, so they stay on it), or in [0, 1) without one. Far coordinates cost precision in the game's physics.
+ * Returns copies of the moved entities.
+ */
+export function normalizedEntities(entities: ReadonlyArray<EditorEntity>, gridCellSize: number): EditorEntity[] {
+	if (entities.length === 0) return [];
+	const { pos } = selectionAsAabb(entities);
+	const step = gridCellSize > 0 ? gridCellSize : 1;
+	const dx = -Math.floor(pos.x / step) * step;
+	const dy = -Math.floor(pos.y / step) * step;
+	if (dx === 0 && dy === 0) return [...entities];
+	return entities.map((entity) => {
+		const moved = structuredClone(entity);
+		translateEntityInPlace(moved, dx, dy);
+		return moved;
+	});
+}
+
 export function selectionBoxAsSat(selectionBox: SelectionBox | null): Polygon | Vector {
 	if (selectionBox === null) {
 		return new Vector(Infinity, Infinity);

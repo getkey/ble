@@ -2,7 +2,7 @@ import { nanoid } from 'nanoid';
 import { Box, Circle, Polygon, Vector } from 'sat';
 
 import { addTypeToBlock } from '../aliases';
-import { doorHeight, doorWidth, hoppiSize } from '../config';
+import { DEFAULT_VIEW_CENTER, doorHeight, doorWidth, hoppiSize } from '../config';
 import { AddType, AmmoType, ballAddTypes, blockAddTypes, BlockType } from '../types/entity';
 import type IPoint from '../types/point';
 import { boxFromPolygons, pointsAligned } from '../utils/geom';
@@ -267,20 +267,30 @@ export function selectionAsAabb(entities: ReadonlyArray<EditorEntity>): Box {
 /**
  * The entities moved so that their bounding box's top-left corner lands near (0,0): in [0, cell) on a grid (moved by
  * whole cells, so they stay on it), or in [0, 1) without one. Far coordinates cost precision in the game's physics.
- * Returns copies of the moved entities.
+ * Returns copies of the moved entities, and how far they moved.
  */
-export function normalizedEntities(entities: ReadonlyArray<EditorEntity>, gridCellSize: number): EditorEntity[] {
-	if (entities.length === 0) return [];
+export function normalizedEntities(
+	entities: ReadonlyArray<EditorEntity>,
+	gridCellSize: number,
+): { entities: EditorEntity[]; offset: IPoint } {
+	if (entities.length === 0) return { entities: [], offset: { x: 0, y: 0 } };
 	const { pos } = selectionAsAabb(entities);
 	const step = gridCellSize > 0 ? gridCellSize : 1;
 	const dx = -Math.floor(pos.x / step) * step;
 	const dy = -Math.floor(pos.y / step) * step;
-	if (dx === 0 && dy === 0) return [...entities];
-	return entities.map((entity) => {
-		const moved = structuredClone(entity);
-		translateEntityInPlace(moved, dx, dy);
-		return moved;
+	if (dx === 0 && dy === 0) return { entities: [...entities], offset: { x: 0, y: 0 } };
+	const moved = entities.map((entity) => {
+		const copy = structuredClone(entity);
+		translateEntityInPlace(copy, dx, dy);
+		return copy;
 	});
+	return { entities: moved, offset: { x: dx, y: dy } };
+}
+
+/** Where to centre the view on a freshly loaded level: its first Hoppi, else the default */
+export function viewCenterFor(entities: ReadonlyArray<EditorEntity>): IPoint {
+	const hoppi = entities.find((entity) => entity.kind === 'hoppi');
+	return hoppi ? { x: hoppi.params.x, y: hoppi.params.y } : { ...DEFAULT_VIEW_CENTER };
 }
 
 export function selectionBoxAsSat(selectionBox: SelectionBox | null): Polygon | Vector {

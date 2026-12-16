@@ -900,7 +900,7 @@ describe('normalizedEntities', () => {
 	test('moves the top-left corner into the first grid cell, by whole cells', () => {
 		const entities = far();
 		const before = selectionAsAabb(entities).pos;
-		const moved = normalizedEntities(entities, 60);
+		const { entities: moved, offset } = normalizedEntities(entities, 60);
 		const { pos } = selectionAsAabb(moved);
 		expect(pos.x).toBeGreaterThanOrEqual(0);
 		expect(pos.x).toBeLessThan(60);
@@ -908,13 +908,14 @@ describe('normalizedEntities', () => {
 		expect(pos.y).toBeLessThan(60);
 		expect(Math.abs((before.x - pos.x) % 60)).toBe(0);
 		expect(Math.abs((before.y - pos.y) % 60)).toBe(0);
+		expect(offset).toEqual({ x: pos.x - before.x, y: pos.y - before.y });
 		expect(relative(moved)).toEqual(relative(entities));
 		// copies: the originals stay where they were
 		expect(selectionAsAabb(entities).pos).toEqual(before);
 	});
 
 	test('without a grid, by whole units', () => {
-		const moved = normalizedEntities(far(), 0);
+		const moved = normalizedEntities(far(), 0).entities;
 		const { pos } = selectionAsAabb(moved);
 		expect(pos.x).toBeGreaterThanOrEqual(0);
 		expect(pos.x).toBeLessThan(1);
@@ -923,6 +924,35 @@ describe('normalizedEntities', () => {
 	});
 
 	test('an empty level stays empty', () => {
-		expect(normalizedEntities([], 60)).toEqual([]);
+		expect(normalizedEntities([], 60)).toEqual({ entities: [], offset: { x: 0, y: 0 } });
+	});
+});
+
+describe('view centre on load', () => {
+	const hoppiAt = (x: number, y: number) => createDefaultEntity(AddType.player, { x, y }, 60);
+	const block = () => createDefaultEntity(AddType.normalBlock, { x: 1_000_000, y: 0 }, 60);
+
+	test('a new store is centred on the first Hoppi', () => {
+		const store = createEditorStore({
+			initialLevel: { name: 'Far', timings: [0, 0], entities: [block(), hoppiAt(1_000_020, -500_040), hoppiAt(0, 0)] },
+		});
+		expect(store.getState().editor.position).toEqual({ x: 1_000_020, y: -500_040 });
+	});
+
+	test('without a Hoppi, on the default centre', () => {
+		const store = createEditorStore({ initialLevel: { name: 'None', timings: [0, 0], entities: [block()] } });
+		expect(store.getState().editor.position).toEqual({ x: 400, y: 600 });
+	});
+
+	test('a level from the host is centred on its first Hoppi', () => {
+		const store = createEditorStore();
+		store.dispatch(loadLevelAndCenter({
+			name: 'Host',
+			timings: [0, 0],
+			entities: [serializeEntity(hoppiAt(-300, 9_000))],
+		}));
+		expect(store.getState().editor.position).toEqual({ x: -300, y: 9_000 });
+		store.dispatch(loadLevelAndCenter({ name: 'Empty', timings: [0, 0], entities: [] }));
+		expect(store.getState().editor.position).toEqual({ x: 400, y: 600 });
 	});
 });

@@ -17,3 +17,6 @@ export const gridCellSizeStorageKey = 'gridCellSize';
 
 /** A level's name when it has none (new, or emptied: the level format needs one) */
 export const DEFAULT_LEVEL_NAME = 'My level';
+
+/** The view's centre (world coordinates) for a level without a Hoppi */
+export const DEFAULT_VIEW_CENTER = { x: 400, y: 600 };

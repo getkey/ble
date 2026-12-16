@@ -9,7 +9,7 @@ import { useEditorInteractions } from '../hooks/useEditorInteractions';
 import { EditorReduxContext, useEditorDispatch } from '../hooks/useEditorStore';
 import { EditorHostContext, type EditorHostCallbacks } from '../hooks/useHost';
 import { editorI18n, isRtlLanguage, resolveLanguage } from '../i18n';
-import { setFontLoaded } from '../store/editorSlice';
+import { setFontLoaded, setPosition } from '../store/editorSlice';
 import { getEditorStore, loadLevelAndCenter, type EditorStore } from '../store/index';
 import { loadEditorFont } from '../utils/font';
 import { initLevelWasm } from '../utils/level';
@@ -24,6 +24,12 @@ export type EditorProps = EditorHostCallbacks & {
 	initialLevelKey?: string;
 	/** Optional BCP 47 language code from a host app (falls back to ?lng= and navigator.languages). */
 	language?: string;
+	/**
+	 * Where to centre the view when the editor opens, e.g. the player's last position when coming back from testing
+	 * the level, in the coordinates of the level last given to `onTest` (Test moves the level near (0,0), and the editor
+	 * undoes that). Applied once per new object.
+	 */
+	viewCenter?: { x: number; y: number };
 };
 
 let lastLoadedInitialKey: string | undefined;
@@ -32,10 +38,11 @@ type InnerProps = {
 	store: EditorStore;
 	initialLevel?: Record<string, unknown>;
 	initialLevelKey?: string;
+	viewCenter?: { x: number; y: number };
 	host: EditorHostCallbacks;
 };
 
-const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initialLevelKey, host }) => {
+const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initialLevelKey, viewCenter, host }) => {
 	const { t, i18n } = useTranslation();
 	const dispatch = useEditorDispatch();
 	const canvasContainerRef = useRef<HTMLDivElement | null>(null);
@@ -63,6 +70,13 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 			dispatch(loadLevelAndCenter(initialLevel));
 		}
 	}, [dispatch, initialLevel, initialLevelKey, t]);
+
+	useEffect(() => {
+		if (!viewCenter) return;
+		// in the coordinates of the level last given to onTest, which was moved near (0,0)
+		const { testOffset } = store.getState().editor;
+		dispatch(setPosition({ x: viewCenter.x - testOffset.x, y: viewCenter.y - testOffset.y }));
+	}, [dispatch, store, viewCenter]);
 
 	const handleInit = useCallback((app: PixiApplication) => {
 		setCanvas(app.canvas);
@@ -98,6 +112,7 @@ export const Editor: FunctionComponent<EditorProps> = ({
 	initialLevel,
 	initialLevelKey,
 	language,
+	viewCenter,
 	onHome,
 	onTest,
 	onUpload,
@@ -153,6 +168,7 @@ export const Editor: FunctionComponent<EditorProps> = ({
 					store={store}
 					initialLevel={initialLevel}
 					initialLevelKey={initialLevelKey}
+					viewCenter={viewCenter}
 					host={host}
 				/>
 			</Provider>

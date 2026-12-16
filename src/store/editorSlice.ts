@@ -3,6 +3,7 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { EditorMode } from '../types/editor';
 import { AddType } from '../types/entity';
 import type IPoint from '../types/point';
+import { DEFAULT_VIEW_CENTER } from '../config';
 import { isOpenPathAcceptable, placeInDrawing } from './geometry';
 import type { PolygonEntity, RenderZone, SelectionBox, Vertex } from './types';
 import {
@@ -53,13 +54,16 @@ export type EditorSliceState = {
 	abandonedDraft: DrawDraft | null;
 	/** Grid-snapped world position of the pointer while in an add mode (for the ghost preview), null when off-canvas */
 	drawCursor: IPoint | null;
+	/** How far the level last sent to the host's Test was moved (see normalizedEntities): positions it reports back are
+	 * this far from the editor's */
+	testOffset: IPoint;
 };
 
 export function createInitialEditorSliceState(gridCellSize = 60): EditorSliceState {
 	const width = typeof window !== 'undefined' ? window.innerWidth : 1280;
 	const height = typeof window !== 'undefined' ? window.innerHeight : 720;
 	return {
-		position: { x: 400, y: 600 },
+		position: { ...DEFAULT_VIEW_CENTER },
 		scale: 1,
 		mode: EditorMode.select,
 		addType: AddType.normalBlock,
@@ -73,6 +77,7 @@ export function createInitialEditorSliceState(gridCellSize = 60): EditorSliceSta
 		draft: null,
 		abandonedDraft: null,
 		drawCursor: null,
+		testOffset: { x: 0, y: 0 },
 	};
 }
 
@@ -221,6 +226,9 @@ export const editorSlice = createSlice({
 		setGridCellSize(state, action: PayloadAction<number>) {
 			state.gridCellSize = action.payload;
 		},
+		setTestOffset(state, action: PayloadAction<IPoint>) {
+			state.testOffset = action.payload;
+		},
 		setFontLoaded(state) {
 			state.fontLoaded = true;
 		},
@@ -332,6 +340,7 @@ export const {
 	setPanning,
 	setGridCellSize,
 	setFontLoaded,
+	setTestOffset,
 	setScreenSize,
 	startSelectionBox,
 	updateSelectionBox,

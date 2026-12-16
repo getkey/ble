@@ -7,7 +7,7 @@ import { downloadBlob } from '../utils/download';
 import { deserializeLevel, exportValidLevel, parseLevel } from '../utils/snapshot';
 import { getStorage, setStorage } from '../utils/storage';
 import editorReducer, { createInitialEditorSliceState, forgetAbandonedDraft, pruneSelection, type EditorSliceState } from './editorSlice';
-import { isPolygonEntity } from './geometry';
+import { isPolygonEntity, viewCenterFor } from './geometry';
 import levelReducer, { createInitialLevelSliceState, type LevelSliceState } from './levelSlice';
 import type { LevelState } from './types';
 
@@ -69,9 +69,13 @@ export function createEditorStore(options?: {
 	gridCellSize?: number;
 	persist?: boolean;
 }) {
+	const initialLevel = options?.initialLevel ?? deserializeLevel(sampleLevel as Record<string, unknown>);
 	const preloadedState: EditorRootState = {
-		level: createInitialLevelSliceState(options?.initialLevel ?? deserializeLevel(sampleLevel as Record<string, unknown>)),
-		editor: createInitialEditorSliceState(options?.gridCellSize ?? DEFAULT_GRID_CELL_SIZE),
+		level: createInitialLevelSliceState(initialLevel),
+		editor: {
+			...createInitialEditorSliceState(options?.gridCellSize ?? DEFAULT_GRID_CELL_SIZE),
+			position: viewCenterFor(initialLevel.entities),
+		},
 	};
 
 	const store = configureStore({

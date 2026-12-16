@@ -6,7 +6,7 @@ import type IPoint from '../types/point';
 import { editorToast } from '../utils/toast';
 import { parseLevel } from '../utils/snapshot';
 import { setMode, setPosition, setSelection, startDraft } from './editorSlice';
-import { boxCenter, createDefaultEntity, isPolygonEntity, selectionAsAabb } from './geometry';
+import { createDefaultEntity, isPolygonEntity, viewCenterFor } from './geometry';
 import { addEntities, cleanEntities, loadLevel, removeVertices } from './levelSlice';
 import type { LevelState } from './types';
 import type { EditorDispatch, EditorRootState } from './index';
@@ -23,9 +23,7 @@ export function loadLevelAndCenter(rawLevel: Record<string, unknown>) {
 			return;
 		}
 		dispatch(loadLevel(levelState));
-		if (levelState.entities.length > 0) {
-			dispatch(setPosition(boxCenter(selectionAsAabb(levelState.entities))));
-		}
+		dispatch(setPosition(viewCenterFor(levelState.entities)));
 	};
 }
 

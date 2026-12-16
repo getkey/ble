@@ -6,9 +6,11 @@ import { faFloppyDisk, faFolderOpen, faPlay, faUpload } from '@fortawesome/free-
 
 import { useEditorDispatch, useEditorStore } from '../hooks/useEditorStore';
 import { useEditorHost } from '../hooks/useHost';
-import { normalizedEntities } from '../store/geometry';
+import { normalizedEntities, viewCenterFor } from '../store/geometry';
+import { setPosition, setTestOffset } from '../store/editorSlice';
 import { selectLevel } from '../store/index';
 import { replaceLevel } from '../store/levelSlice';
+import type IPoint from '../types/point';
 import type { SerializedLevel } from '../types/snapshot';
 import { selectColor } from '../config';
 import { Button, buttonCss, visuallyHiddenCss } from '../utils/buttons';
@@ -39,13 +41,16 @@ const LoadSave: FunctionComponent = () => {
 	const dispatch = useEditorDispatch();
 	const { onTest: hostOnTest, onUpload: hostOnUpload } = useEditorHost();
 
-	/** The level as it leaves the editor, or null (after telling the user why) if it's invalid */
-	function validSnapshot(): SerializedLevel | null {
+	/**
+	 * The level as it leaves the editor (moved near (0,0), and how far), or null (after telling the user why) if it's
+	 * invalid. What's being edited, and its autosave, stays where it is.
+	 */
+	function validSnapshot(): { level: SerializedLevel; offset: IPoint } | null {
 		try {
-			// moved near (0,0); what's being edited (and its autosave) stays where it is
 			const state = store.getState();
 			const level = selectLevel(state);
-			return exportValidLevel({ ...level, entities: normalizedEntities(level.entities, state.editor.gridCellSize) });
+			const { entities, offset } = normalizedEntities(level.entities, state.editor.gridCellSize);
+			return { level: exportValidLevel({ ...level, entities }), offset };
 		} catch (err) {
 			console.error(err);
 			alert(t('alert_invalid_elements', { error: err instanceof Error ? err.message : JSON.stringify(err) }));
@@ -54,8 +59,8 @@ const LoadSave: FunctionComponent = () => {
 	}
 
 	function onSave(): void {
-		const snapshot = validSnapshot();
-		if (snapshot === null) return;
+		const snapshot = validSnapshot()?.level;
+		if (snapshot === undefined) return;
 
 		const level = selectLevel(store.getState());
 		const filename = toFilename(level.name, 'json');
@@ -74,7 +79,9 @@ const LoadSave: FunctionComponent = () => {
 			if (ev_.target === null) return;
 
 			try {
-				dispatch(replaceLevel(parseLevel(JSON.parse(ev_.target.result as string))));
+				const level = parseLevel(JSON.parse(ev_.target.result as string));
+				dispatch(replaceLevel(level));
+				dispatch(setPosition(viewCenterFor(level.entities)));
 			} catch (err) {
 				console.error(err);
 				alert(err instanceof InvalidLevelError
@@ -86,22 +93,30 @@ const LoadSave: FunctionComponent = () => {
 		ev.target.value = '';
 	}
 
-	function sendLevelToHost(handler: (level: SerializedLevel) => void): void {
+	function testInHost(handler: (level: SerializedLevel) => void): void {
 		const snapshot = validSnapshot();
-		if (snapshot !== null) handler(snapshot);
+		if (snapshot === null) return;
+		// the host reports positions in the level it was given (the viewCenter prop)
+		dispatch(setTestOffset(snapshot.offset));
+		handler(snapshot.level);
+	}
+
+	function uploadToHost(handler: (level: SerializedLevel) => void): void {
+		const snapshot = validSnapshot();
+		if (snapshot !== null) handler(snapshot.level);
 	}
 
 	return (
 		<Fragment>
 			{hostOnTest && (
-				<Button onClick={() => sendLevelToHost(hostOnTest)}>
+				<Button onClick={() => testInHost(hostOnTest)}>
 					<FontAwesomeIcon icon={faPlay} />
 					&#32;
 					{t('test')}
 				</Button>
 			)}
 			{hostOnUpload && (
-				<Button onClick={() => sendLevelToHost(hostOnUpload)}>
+				<Button onClick={() => uploadToHost(hostOnUpload)}>
 					<FontAwesomeIcon icon={faUpload} />
 					&#32;
 					{t('upload')}

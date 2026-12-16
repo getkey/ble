@@ -74,7 +74,5 @@
 	"two_stars_tooltip": "Termine em {{seconds}}s ou menos para ganhar 2 estrelas",
 	"undo": "Desfazer",
 	"upload": "Enviar",
-	"wasm_init_error": "Falha ao inicializar o validador de nível: {{error}}",
-	"zoom_in": "Aumentar zoom",
-	"zoom_out": "Diminuir zoom"
+	"wasm_init_error": "Falha ao inicializar o validador de nível: {{error}}"
 }

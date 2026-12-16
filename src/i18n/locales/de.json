@@ -74,7 +74,5 @@
 	"two_stars_tooltip": "Beende in {{seconds}}s oder weniger für 2 Sterne",
 	"undo": "Rückgängig",
 	"upload": "Hochladen",
-	"wasm_init_error": "Level-Validator konnte nicht initialisiert werden: {{error}}",
-	"zoom_in": "Vergrößern",
-	"zoom_out": "Verkleinern"
+	"wasm_init_error": "Level-Validator konnte nicht initialisiert werden: {{error}}"
 }

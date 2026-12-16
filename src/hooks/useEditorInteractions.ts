@@ -72,6 +72,8 @@ const ARROW_DIRECTIONS: Partial<Record<string, { x: number; y: number }>> = {
 	ArrowDown: { x: 0, y: 1 },
 };
 const DOUBLE_CLICK_DISTANCE = 6; // screen pixels
+/** + and - zoom by this factor around the view centre (in then out comes back to the same zoom) */
+const KEY_ZOOM_STEP = 1.2;
 
 function isAddMode(mode: EditorMode): boolean {
 	return mode === EditorMode.addBlock || mode === EditorMode.addVertex;
@@ -331,6 +333,13 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 				// in the middle of a drag, undo would split it into one undo step per frame
 				if (isDragging(store)) return;
 				store.dispatch(ev.shiftKey ? editorRedo() : editorUndo());
+				return;
+			}
+
+			// Ctrl/Cmd with + and - is the browser's own zoom
+			if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && (ev.key === '+' || ev.key === '=' || ev.key === '-')) {
+				ev.preventDefault();
+				store.dispatch(zoomBy(ev.key === '-' ? 1 / KEY_ZOOM_STEP : KEY_ZOOM_STEP));
 				return;
 			}
 

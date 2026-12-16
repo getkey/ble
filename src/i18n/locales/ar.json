@@ -74,7 +74,5 @@
 	"two_stars_tooltip": "أنهِ في {{seconds}} ث أو أقل للحصول على نجمتين",
 	"undo": "تراجع",
 	"upload": "رفع",
-	"wasm_init_error": "فشل تهيئة مدقق المراحل: {{error}}",
-	"zoom_in": "تكبير",
-	"zoom_out": "تصغير"
+	"wasm_init_error": "فشل تهيئة مدقق المراحل: {{error}}"
 }

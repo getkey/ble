@@ -74,7 +74,5 @@
 	"two_stars_tooltip": "Termina en {{seconds}}s o menos para conseguir 2 estrellas",
 	"undo": "Deshacer",
 	"upload": "Subir",
-	"wasm_init_error": "No se pudo inicializar el validador de niveles: {{error}}",
-	"zoom_in": "Acercar",
-	"zoom_out": "Alejar"
+	"wasm_init_error": "No se pudo inicializar el validador de niveles: {{error}}"
 }

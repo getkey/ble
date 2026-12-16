@@ -9,7 +9,6 @@ import { EDITOR_TOAST_CONTAINER } from '../utils/toast';
 import MenuBar from './MenuBar';
 import ParamsBox from './ParamsBox';
 import ToolBar from './ToolBar';
-import ZoomButtons from './ZoomButtons';
 
 const TopStuff = styled.div`
 	position: relative;
@@ -29,7 +28,6 @@ const DomApp: FunctionComponent = () => {
 				<ToolBar />
 				<ParamsBox />
 			</TopStuff>
-			<ZoomButtons />
 			<ToastContainer
 				containerId={EDITOR_TOAST_CONTAINER}
 				position={rtl ? 'bottom-right' : 'bottom-left'}

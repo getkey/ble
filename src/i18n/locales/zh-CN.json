@@ -74,7 +74,5 @@
 	"two_stars_tooltip": "在 {{seconds}} 秒或更短时间内完成以获得 2 星",
 	"undo": "撤销",
 	"upload": "上传",
-	"wasm_init_error": "初始化关卡校验器失败：{{error}}",
-	"zoom_in": "放大",
-	"zoom_out": "缩小"
+	"wasm_init_error": "初始化关卡校验器失败：{{error}}"
 }

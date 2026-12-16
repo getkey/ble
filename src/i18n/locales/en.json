@@ -74,7 +74,5 @@
 	"two_stars_tooltip": "Finish in {{seconds}}s or less to get 2 stars",
 	"undo": "Undo",
 	"upload": "Upload",
-	"wasm_init_error": "Failed to initialize level validator: {{error}}",
-	"zoom_in": "Zoom in",
-	"zoom_out": "Zoom out"
+	"wasm_init_error": "Failed to initialize level validator: {{error}}"
 }

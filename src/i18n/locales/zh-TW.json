@@ -74,7 +74,5 @@
 	"two_stars_tooltip": "在 {{seconds}} 秒或更短時間內完成以獲得 2 顆星",
 	"undo": "復原",
 	"upload": "上傳",
-	"wasm_init_error": "初始化關卡驗證器失敗：{{error}}",
-	"zoom_in": "放大",
-	"zoom_out": "縮小"
+	"wasm_init_error": "初始化關卡驗證器失敗：{{error}}"
 }

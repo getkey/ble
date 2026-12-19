@@ -53,13 +53,28 @@ build_js:
     paths:
       - dist/
 
-s3_prod:
+# editor.bombhopper.io is served by the Cloudflare Pages project bombhopper-editor (it used to be an S3 bucket).
+# Needs the CI/CD variables CLOUDFLARE_API_TOKEN (Pages edit) and CLOUDFLARE_ACCOUNT_ID.
+pages_prod:
   stage: deploy
-  image: registry.gitlab.com/gitlab-org/cloud-deploy/aws-base:latest
+  variables:
+    WRANGLER_VERSION: "4.173.1"
   script:
-    - aws s3 sync dist/ s3://editor.bombhopper.io/ --exclude '*.html' --exclude 'sw.js' --cache-control max-age=2419200
-    # the html is uploaded last to avoid race conditions where scripts are missing
-    - aws s3 sync dist/ s3://editor.bombhopper.io/ --exclude '*' --include '*.html' --include 'sw.js' --cache-control max-age=0,must-revalidate,public
+    # Vite's hashed files are cached for good; everything else (index.html, static files) is revalidated every time
+    - |
+      cat > dist/_headers <<'EOF'
+      /assets/*
+        Cache-Control: public, max-age=31536000, immutable
+      https://:project.pages.dev/*
+        X-Robots-Tag: noindex
+      https://:version.:project.pages.dev/*
+        X-Robots-Tag: noindex
+      EOF
+    - npx --yes "wrangler@$WRANGLER_VERSION" pages deploy dist/
+        --project-name bombhopper-editor
+        --branch master
+        --commit-hash "$CI_COMMIT_SHA"
+        --commit-message "$CI_COMMIT_TITLE"
   only:
     - master
   environment:

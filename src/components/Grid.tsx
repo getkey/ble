@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState, type FunctionComponent } from 'react';
+import React, { useCallback, useEffect, useRef, useState, type FunctionComponent } from 'react';
 import { shallowEqual } from 'react-redux';
 import { useApplication } from '@pixi/react';
-import { Graphics, Rectangle, type FederatedPointerEvent, type Texture } from 'pixi.js';
+import { Graphics, Rectangle, type FederatedPointerEvent, type Renderer, type Texture } from 'pixi.js';
 
 import { useEditorSelector } from '../hooks/useEditorStore';
 import { screenToWorld } from '../store/editorSlice';
@@ -10,6 +10,34 @@ import './pixiExtend';
 type Props = {
 	onBackgroundPointerDown: (ev: FederatedPointerEvent) => void;
 };
+
+/** One cell of the grid, repeated by the TilingSprite */
+type Tile = {
+	texture: Texture;
+	cellSize: number;
+	lineWidth: number;
+};
+
+function makeTileTexture(renderer: Renderer, gridCellSize: number, lineWidth: number): Texture {
+	const graphics = new Graphics();
+	// draw crisp left + top edges strictly inside [0, gridCellSize) x [0, gridCellSize)
+	graphics
+		.rect(0, 0, lineWidth, gridCellSize)
+		.rect(lineWidth, 0, Math.max(0, gridCellSize - lineWidth), lineWidth)
+		.fill({ color: 0xffffff, alpha: 0.25 });
+
+	const texture = renderer.generateTexture({
+		target: graphics,
+		frame: new Rectangle(0, 0, gridCellSize, gridCellSize),
+		resolution: 1,
+		textureSourceOptions: {
+			scaleMode: 'nearest',
+			addressMode: 'repeat',
+		},
+	});
+	graphics.destroy();
+	return texture;
+}
 
 const Grid: FunctionComponent<Props> = ({ onBackgroundPointerDown }) => {
 	// only what the grid depends on: not the selection, the cursor…
@@ -20,7 +48,9 @@ const Grid: FunctionComponent<Props> = ({ onBackgroundPointerDown }) => {
 		gridCellSize: state.editor.gridCellSize,
 	}), shallowEqual);
 	const { app, isInitialised } = useApplication();
-	const [texture, setTexture] = useState<Texture | null>(null);
+	/** every tile made so far: zooming back and forth (a pinch) goes through the same line widths again and again */
+	const tilesRef = useRef<Tile[]>([]);
+	const [tile, setTile] = useState<Tile | null>(null);
 
 	const { gridCellSize, scale, renderZone } = camera;
 	// the grid lines should grow when small scale so they don't disappear; the texture only changes with them, not on
@@ -29,35 +59,41 @@ const Grid: FunctionComponent<Props> = ({ onBackgroundPointerDown }) => {
 
 	useEffect(() => {
 		if (!isInitialised || !app.renderer || gridCellSize <= 0) {
-			setTexture(null);
+			setTile(null);
 			return;
 		}
-
-		const graphics = new Graphics();
-		// draw crisp left + top edges strictly inside [0, gridCellSize) x [0, gridCellSize)
-		graphics
-			.rect(0, 0, lineWidth, gridCellSize)
-			.rect(lineWidth, 0, Math.max(0, gridCellSize - lineWidth), lineWidth)
-			.fill({ color: 0xffffff, alpha: 0.25 });
-
-		const generated = app.renderer.generateTexture({
-			target: graphics,
-			frame: new Rectangle(0, 0, gridCellSize, gridCellSize),
-			resolution: 1,
-			textureSourceOptions: {
-				scaleMode: 'nearest',
-				addressMode: 'repeat',
-			},
-		});
-		graphics.destroy();
-
-		setTexture(generated);
-
-		return () => {
-			// Defer GPU disposal by one frame so TilingSprite swaps to the next texture first
-			requestAnimationFrame(() => generated.destroy(true));
-		};
+		let next = tilesRef.current.find((t) => t.cellSize === gridCellSize && t.lineWidth === lineWidth);
+		if (!next) {
+			next = { texture: makeTileTexture(app.renderer, gridCellSize, lineWidth), cellSize: gridCellSize, lineWidth };
+			tilesRef.current.push(next);
+		}
+		setTile(next);
 	}, [app, isInitialised, gridCellSize, lineWidth]);
+
+	// A texture is destroyed only once React has handed the sprite another one: Pixi drawing a destroyed texture throws,
+	// which stops its render loop for good and leaves the canvas blank (a fast pinch used to do that, as the old tile
+	// was destroyed a frame later whether or not the sprite had moved on to the new one yet).
+	// Tiles of another cell size than the shown one and the one coming (made, maybe not rendered yet) are done with.
+	useEffect(() => {
+		tilesRef.current = tilesRef.current.filter((t) => {
+			if (t.cellSize === tile?.cellSize || t.cellSize === gridCellSize) return true;
+			t.texture.destroy(true);
+			return false;
+		});
+	}, [tile, gridCellSize]);
+
+	// unmounted: the sprite is gone, so are its tiles. Not right away: StrictMode unmounts and remounts every component
+	// once while the sprite stays, still drawing its tile.
+	const freeAllTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	useEffect(() => {
+		clearTimeout(freeAllTimeout.current);
+		return () => {
+			freeAllTimeout.current = setTimeout(() => {
+				for (const t of tilesRef.current) t.texture.destroy(true);
+				tilesRef.current = [];
+			});
+		};
+	}, []);
 
 	const topLeft = screenToWorld(camera, { x: 0, y: 0 });
 	const viewWidth = renderZone.width / scale;
@@ -68,7 +104,7 @@ const Grid: FunctionComponent<Props> = ({ onBackgroundPointerDown }) => {
 		g.rect(topLeft.x, topLeft.y, viewWidth, viewHeight).fill({ color: 0x000000, alpha: 0 });
 	}, [topLeft.x, topLeft.y, viewWidth, viewHeight]);
 
-	if (!isInitialised || gridCellSize <= 0 || !texture) {
+	if (!isInitialised || gridCellSize <= 0 || !tile) {
 		return (
 			<pixiGraphics
 				draw={drawFallback}
@@ -86,7 +122,7 @@ const Grid: FunctionComponent<Props> = ({ onBackgroundPointerDown }) => {
 	return (
 		<pixiTilingSprite
 			position={gridPos}
-			texture={texture}
+			texture={tile.texture}
 			width={viewWidth + gridCellSize * 2}
 			height={viewHeight + gridCellSize * 2}
 			eventMode="static"

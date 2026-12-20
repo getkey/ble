@@ -4,7 +4,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, de::Error};
 
 use crate::geom::Point;
 
@@ -16,8 +16,9 @@ pub const MAX_TIMING: u64 = (1 << 53) - 1;
 pub struct Level {
 	pub name: String,
 	/// The longest times (milliseconds) that earn 2 stars, then 3
+	#[serde(deserialize_with = "whole_pair")]
 	pub timings: [u64; 2],
-	#[serde(default)]
+	#[serde(default, deserialize_with = "whole_u64")]
 	pub format_version: u64,
 	pub entities: Vec<Entity>,
 }
@@ -59,6 +60,7 @@ pub enum Shape {
 #[serde(rename_all = "camelCase")]
 pub struct Paint {
 	pub vertices: Vec<Point>,
+	#[serde(deserialize_with = "whole_u32")]
 	pub fill_color: u32,
 	#[serde(default = "one")]
 	pub opacity: f64,
@@ -79,9 +81,9 @@ pub struct Text {
 	pub opacity: f64,
 	#[serde(default)]
 	pub align: Align,
-	#[serde(default = "white")]
+	#[serde(default = "white", deserialize_with = "whole_u32")]
 	pub fill_color: u32,
-	#[serde(default = "default_font_size")]
+	#[serde(default = "default_font_size", deserialize_with = "whole_u32")]
 	pub font_size: u32,
 }
 
@@ -147,6 +149,35 @@ pub enum Slot {
 	Grenade,
 	/// Clicking does nothing, but uses the slot
 	Empty,
+}
+
+/// A whole number that isn't negative, however it is written: JSON has one kind of number, so `2.0` and `1e3` are
+/// whole too (the validator takes them, like JavaScript's `Number.isInteger`).
+fn whole<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f64, D::Error> {
+	let number = f64::deserialize(deserializer)?;
+	if number.fract() == 0.0 && number >= 0.0 {
+		Ok(number)
+	} else {
+		Err(D::Error::custom(format!(
+			"{number} isn't a whole number, 0 or more"
+		)))
+	}
+}
+
+// `as` stops at the type's largest value: nothing caps a font size or a format version in the validator
+fn whole_u64<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
+	whole(deserializer).map(|number| number as u64)
+}
+
+fn whole_u32<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+	whole(deserializer).map(|number| number as u32)
+}
+
+fn whole_pair<'de, D: Deserializer<'de>>(deserializer: D) -> Result<[u64; 2], D::Error> {
+	#[derive(Deserialize)]
+	struct Whole(#[serde(deserialize_with = "whole_u64")] u64);
+	let [first, second] = <[Whole; 2]>::deserialize(deserializer)?;
+	Ok([first.0, second.0])
 }
 
 fn one() -> f64 {

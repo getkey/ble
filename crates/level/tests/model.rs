@@ -74,3 +74,36 @@ fn timings_stop_at_the_longest_time() {
 	let read: Level = serde_json::from_str(&level(&format!("[{MAX_TIMING}, 0]"))).unwrap();
 	assert_eq!(read.timings, [MAX_TIMING, 0]);
 }
+
+/// What the validator accepts must read: whole numbers may be written like JavaScript prints or accepts them
+/// (`2.0`, `1e3`), and nothing caps a font size or a format version.
+#[test]
+fn reads_whole_numbers_however_they_are_written() {
+	let json = r#"{"formatVersion": 1.0, "name": "t", "timings": [1e3, 2.0], "entities": [
+		{"type": "paint", "params": {"fillColor": 255.0, "vertices": [{"x": 0, "y": 0}, {"x": 1, "y": 0}, {"x": 0, "y": 1}]}},
+		{"type": "text", "params": {"x": 0, "y": 0, "copy": {"en": "hi"}, "anchor": {"x": 0, "y": 0},
+			"fillColor": 16777215.0, "fontSize": 1e10}}
+	]}"#;
+	let value: serde_json::Value = serde_json::from_str(json).unwrap();
+	assert_eq!(level::validate_level(&value), Ok(1));
+
+	let read: Level = serde_json::from_str(json).unwrap();
+	assert_eq!(read.format_version, 1);
+	assert_eq!(read.timings, [1000, 2]);
+	let Entity::Paint(paint) = &read.entities[0] else {
+		panic!("{:?}", read.entities[0])
+	};
+	assert_eq!(paint.fill_color, 255);
+	let Entity::Text(text) = &read.entities[1] else {
+		panic!("{:?}", read.entities[1])
+	};
+	assert_eq!(text.fill_color, 0xff_ff_ff);
+	// larger than fits: the largest that does
+	assert_eq!(text.font_size, u32::MAX);
+
+	// still numbers only, and whole ones
+	for timings in ["[1.5, 0]", r#"["2", 0]"#, "[-1, 0]"] {
+		let json = format!(r#"{{"name": "t", "timings": {timings}, "entities": []}}"#);
+		assert!(serde_json::from_str::<Level>(&json).is_err(), "{timings}");
+	}
+}

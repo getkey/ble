@@ -182,7 +182,7 @@ export function entityAsSat(entity: EditorEntity): { kind: 'circle'; circle: Cir
 			};
 		}
 		case 'text': {
-			const { x, y, angle, copy, fontSize } = entity.params;
+			const { x, y, angle, copy, fontSize, anchor } = entity.params;
 			const splitted = (copy.en ?? '').split('\n');
 			const rows = splitted.length;
 			const cols = splitted.reduce((acc, line) => Math.max(acc, line.length), 0);
@@ -191,11 +191,11 @@ export function entityAsSat(entity: EditorEntity): { kind: 'circle'; circle: Cir
 			return {
 				kind: 'polygons',
 				polygons: [
-					new Box(new Vector(x - width / 2, y - height / 2), width, height)
+					// the box's points, placed around the text's position as its anchor says, turn around that position
+					new Box(new Vector(x, y), width, height)
 						.toPolygon()
-						.translate(-width / 2, -height / 2)
-						.rotate(angle)
-						.translate(width / 2, height / 2),
+						.translate(-width * (anchor?.x ?? 0.5), -height * (anchor?.y ?? 0.5))
+						.rotate(angle),
 				],
 			};
 		}

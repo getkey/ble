@@ -22,6 +22,8 @@ pub struct Issue {
 
 const BLOCK_TYPES: [&str; 5] = ["normal", "ice", "bouncy", "breakable", "deadly"];
 const MAX_COLOR: f64 = 16_777_215.0;
+/// Larger than any honest level's (21,010 in December 2026), and it fits the u32 a typed level reads it into
+const MAX_FONT_SIZE: f64 = 100_000.0;
 
 struct Validator {
 	issues: Vec<Issue>,
@@ -62,9 +64,12 @@ pub fn validate_prefab(prefab: &Value) -> Result<(), Vec<Issue>> {
 	}
 }
 
-/// The number, if it's one an integer, like JS's `Number.isInteger` sees it (`3.0` is one).
+/// The number, if it's written as an integer that fits 64 bits (`3`, not `3.0` or `3e0`, which typed readers refuse).
 fn as_integer(value: &Value) -> Option<f64> {
-	value.as_f64().filter(|n| n.fract() == 0.0)
+	value
+		.as_i64()
+		.map(|n| n as f64)
+		.or_else(|| value.as_u64().map(|n| n as f64))
 }
 
 /// Like ajv-formats' `uuid` (case-insensitive, `urn:uuid:` prefix included).
@@ -327,11 +332,12 @@ impl Validator {
 		self.color(path, params, "fillColor");
 		if let Some(size) = params.get("fontSize") {
 			let size_path = format!("{path}/fontSize");
-			if self
-				.integer(&size_path, size)
-				.is_some_and(|size| size <= 0.0)
-			{
-				self.issue(&size_path, "must be > 0");
+			match self.integer(&size_path, size) {
+				Some(size) if size <= 0.0 => self.issue(&size_path, "must be > 0"),
+				Some(size) if size > MAX_FONT_SIZE => {
+					self.issue(&size_path, format!("must be <= {MAX_FONT_SIZE}"));
+				}
+				_ => {}
 			}
 		}
 

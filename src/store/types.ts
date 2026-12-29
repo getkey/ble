@@ -2,7 +2,7 @@ import type { AmmoType, BlockType } from '../types/entity';
 import type IPoint from '../types/point';
 import type { Align } from '../types/snapshot';
 
-export const doorDestinationRegex = /(?:(?:https:\/\/)?bombhopper\.io\/\?level=)?([0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})/;
+export const doorDestinationRegex = /(?:(?:https:\/\/)?bombhopper\.io\/(?:levels\/|\?level=))?([0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12})/;
 
 export type Vertex = {
 	id: string;

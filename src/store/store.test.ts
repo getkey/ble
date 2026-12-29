@@ -27,7 +27,7 @@ import {
 	normalizedEntities,
 	selectionAsAabb,
 } from './geometry';
-import type { BlockEntity } from './types';
+import { doorDestinationRegex, type BlockEntity } from './types';
 import { levelStorageKey } from '../config';
 import { exportableLevel } from '../utils/snapshot';
 import { getStorage, setStorage } from '../utils/storage';
@@ -378,6 +378,23 @@ describe('Selection pruning & entity/vertex operations', () => {
 		expect(moveSlot(['a', 'b', 'c', 'd'], 1, 1)).toEqual(['a', 'b', 'c', 'd']);
 	});
 
+	test('the door destination field takes a level link, new or old, or an id', () => {
+		// as the browser matches the field's pattern: the whole value
+		const pattern = new RegExp(`^(?:${doorDestinationRegex.source})$`, 'v');
+		const id = 'b3cd72ad-e47c-4aac-a720-3ea871d0330c';
+		for (const value of [
+			`https://bombhopper.io/levels/${id}`,
+			`bombhopper.io/levels/${id}`,
+			`https://bombhopper.io/?level=${id}`,
+			`bombhopper.io/?level=${id}`,
+			id,
+		]) {
+			expect(pattern.exec(value)?.[1], value).toBe(id);
+		}
+		expect(pattern.test(`https://example.org/levels/${id}`)).toBe(false);
+		expect(pattern.test('https://bombhopper.io/levels/')).toBe(false);
+	});
+
 	test('hoppi magazine, door destination, text cleanup, reorder, and clearLevel', () => {
 		const store = createEditorStore();
 		const hoppi = createDefaultEntity(AddType.player, { x: 0, y: 0 }, 60);
@@ -393,7 +410,7 @@ describe('Selection pruning & entity/vertex operations', () => {
 
 		store.dispatch(setDoorDestination({
 			id: door.id,
-			destination: 'https://bombhopper.io/?level=b3cd72ad-e47c-4aac-a720-3ea871d0330c',
+			destination: 'https://bombhopper.io/levels/b3cd72ad-e47c-4aac-a720-3ea871d0330c',
 		}));
 		const updatedDoor = selectLevel(store.getState()).entities.find((e) => e.id === door.id);
 		expect(updatedDoor?.kind === 'door' ? updatedDoor.params.destination : undefined)

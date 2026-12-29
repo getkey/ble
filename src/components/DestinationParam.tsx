@@ -59,7 +59,7 @@ const DestinationParam: FunctionComponent<Props> = ({ entityId, destination: pro
 				type="text"
 				value={destination ?? ''}
 				onChange={onChange}
-				placeholder="https://bombhopper.io/?level=b3cd72ad-e47c-4aac-a720-3ea871d0330c"
+				placeholder="https://bombhopper.io/levels/b3cd72ad-e47c-4aac-a720-3ea871d0330c"
 				pattern={doorDestinationRegex.source}
 				onFocus={onFocus}
 				onBlur={onBlur}

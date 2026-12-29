@@ -47,8 +47,10 @@ export type EditorSliceState = {
 	material: Material;
 	/** touch: taps add to the selection, a drag selects an area */
 	selectSeveral: boolean;
-	/** the block or circle being dragged out (world positions, not snapped) */
+	/** the rectangle or circle being dragged out (world positions, not snapped) */
 	drawBox: SelectionBox | null;
+	/** where on its edge the circle last drawn or resized has its handle: under the pointer (others have it on the right) */
+	edgeHandle: { id: string; angle: number } | null;
 	panning: boolean;
 	gridCellSize: number;
 	fontLoaded: boolean;
@@ -78,6 +80,7 @@ export function createInitialEditorSliceState(gridCellSize = 60): EditorSliceSta
 		material: BlockType.normal,
 		selectSeveral: false,
 		drawBox: null,
+		edgeHandle: null,
 		panning: false,
 		gridCellSize,
 		fontLoaded: false,
@@ -165,6 +168,9 @@ export const editorSlice = createSlice({
 		},
 		setDrawBox(state, action: PayloadAction<SelectionBox | null>) {
 			state.drawBox = action.payload;
+		},
+		setEdgeHandle(state, action: PayloadAction<{ id: string; angle: number }>) {
+			state.edgeHandle = action.payload;
 		},
 		startDraft(state, action: PayloadAction<DraftSeed>) {
 			state.draft = { ...action.payload, discardArmed: false, undoStack: [], redoStack: [] };
@@ -384,6 +390,7 @@ export const {
 	setMaterial,
 	setSelectSeveral,
 	setDrawBox,
+	setEdgeHandle,
 	setPanning,
 	setGridCellSize,
 	setFontLoaded,

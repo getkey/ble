@@ -319,6 +319,14 @@ export const levelSlice = createSlice({
 		 * a polygon would become invalid; landing exactly on a neighbour, or lining points up, counts as merging
 		 * the redundant vertex (the drag's mergeRedundantVertices removes it on release).
 		 */
+		/** Adds a corner to a polygon, after its corner `afterId` */
+		insertVertex: groupedUndoable((level, action: PayloadAction<{ entityId: string; afterId: string; vertex: Vertex }>) => {
+			const { entityId, afterId, vertex } = action.payload;
+			const entity = findEntity(level, entityId);
+			if (!entity || !isPolygonEntity(entity)) return;
+			const index = entity.params.vertices.findIndex((v) => v.id === afterId);
+			if (index !== -1) entity.params.vertices.splice(index + 1, 0, vertex);
+		}),
 		moveVertices: groupedUndoable((level, action: PayloadAction<{
 			primaryId: string;
 			primaryPos: IPoint;
@@ -428,6 +436,7 @@ export const {
 	setTextAlign,
 	setTextFontSize,
 	commitPolygon,
+	insertVertex,
 	moveVertices,
 	removeVertices,
 	mergeRedundantVertices,

@@ -10,44 +10,53 @@ import type { EditorEntity } from '../store/types';
 import Circle from './Circle';
 import Door from './Door';
 import DrawPreview, { DrawBoxPreview } from './DrawPreview';
+import Handles from './Handles';
 import Hoppi from './Hoppi';
 import Level from './Level';
-import ModifiablePolygon from './ModifiablePolygon';
 import OtherCorners from './OtherCorners';
+import Point from './Point';
+import Polygon from './Polygon';
 import ProgressiveText from './ProgressiveText';
 import SelectionBox from './SelectionBox';
 import SelectionOutlines from './SelectionOutlines';
-import { materialColors } from './look';
+import { cornerColor, cornerRadius, materialColors } from './look';
 import './pixiExtend';
 
 /** The polygon being drawn: rendered from the draft (not the level), translucent, without the invalid texture. */
 const DraftPolygon: FunctionComponent<{
 	draft: DrawDraft;
 	entities: ReadonlyArray<EditorEntity>;
-	vertexSelectionSet: ReadonlySet<string>;
-	onVertexPointerDown: (entityId: string, vertexId: string, ev: FederatedPointerEvent) => void;
 	onEntityPointerDown: (entityId: string, ev: FederatedPointerEvent) => void;
-}> = ({ draft, entities, vertexSelectionSet, onVertexPointerDown, onEntityPointerDown }) => {
+}> = ({ draft, entities, onEntityPointerDown }) => {
+	const scale = useEditorSelector((state) => state.editor.scale);
 	const entity = draft.entity ?? entities.find((e) => e.id === draft.entityId);
-	const points = useMemo(() => draft.vertices.map((vertex) => ({
-		point: { x: vertex.x, y: vertex.y },
-		isSelected: vertexSelectionSet.has(vertex.id),
-		id: vertex.id,
-	})), [draft.vertices, vertexSelectionSet]);
 	if (!entity || (entity.kind !== 'block' && entity.kind !== 'paint')) return null;
-	const fill = entity.kind === 'block' ? materialColors[entity.type] : entity.params.fillColor;
-	const opacity = entity.kind === 'paint' ? entity.params.opacity : 1;
+	// pressing a corner is found by where it is (placementPoint)
+	const onPointerDown = (ev: FederatedPointerEvent): void => onEntityPointerDown(draft.entityId, ev);
 	return (
-		<ModifiablePolygon
-			isValid
-			isPaint={entity.kind === 'paint'}
-			showCorners
-			fill={fill}
-			alpha={opacity * 0.7}
-			points={points}
-			onVertexPointerDown={(ev, vertexId) => onVertexPointerDown(draft.entityId, vertexId, ev)}
-			onPolygonPointerDown={(ev) => onEntityPointerDown(draft.entityId, ev)}
-		/>
+		<pixiContainer>
+			<Polygon
+				showInvalidTexture={false}
+				isPaint={entity.kind === 'paint'}
+				fill={entity.kind === 'block' ? materialColors[entity.type] : entity.params.fillColor}
+				alpha={(entity.kind === 'paint' ? entity.params.opacity : 1) * 0.7}
+				points={draft.vertices}
+				onPointerDown={onPointerDown}
+			/>
+			{draft.vertices.map((vertex) => (
+				<Point
+					key={vertex.id}
+					fill={cornerColor}
+					stroke={0xffffff}
+					position={vertex}
+					radius={cornerRadius}
+					strokeWidth={1}
+					scale={1 / scale}
+					onPointerDown={onPointerDown}
+					isSelected={false}
+				/>
+			))}
+		</pixiContainer>
 	);
 };
 
@@ -55,23 +64,8 @@ type EntityViewProps = {
 	entity: EditorEntity;
 	/** the polygon being edited: drawn by the draft instead */
 	hidden: boolean;
-	showCorners: boolean;
-	vertexSelectionSet: ReadonlySet<string>;
-	onVertexPointerDown: (entityId: string, vertexId: string, ev: FederatedPointerEvent) => void;
 	onEntityPointerDown: (entityId: string, ev: FederatedPointerEvent) => void;
 };
-
-/** A polygon's vertex handles, and whether it is drawn as invalid: only recomputed when the polygon changes */
-function usePolygonView(entity: EditorEntity, vertexSelectionSet: ReadonlySet<string>) {
-	const vertices = entity.kind === 'block' || entity.kind === 'paint' ? entity.params.vertices : null;
-	const points = useMemo(() => (vertices ?? []).map((vertex) => ({
-		point: { x: vertex.x, y: vertex.y },
-		isSelected: vertexSelectionSet.has(vertex.id),
-		id: vertex.id,
-	})), [vertices, vertexSelectionSet]);
-	const isValid = useMemo(() => vertices === null || isPolygonValidAfterMerge(vertices), [vertices]);
-	return { points, isValid };
-}
 
 /**
  * One entity. Memoized: while dragging, only the moved entities re-render (the level keeps the other entity objects
@@ -80,14 +74,11 @@ function usePolygonView(entity: EditorEntity, vertexSelectionSet: ReadonlySet<st
 const EntityView: FunctionComponent<EntityViewProps> = memo(({
 	entity,
 	hidden,
-	showCorners,
-	vertexSelectionSet,
-	onVertexPointerDown,
 	onEntityPointerDown,
 }) => {
-	const { points, isValid } = usePolygonView(entity, vertexSelectionSet);
+	const vertices = entity.kind === 'block' || entity.kind === 'paint' ? entity.params.vertices : null;
+	const isValid = useMemo(() => vertices === null || isPolygonValidAfterMerge(vertices), [vertices]);
 	const onPointerDown = (ev: FederatedPointerEvent) => onEntityPointerDown(entity.id, ev);
-	const onVertexDown = (ev: FederatedPointerEvent, vertexId: string) => onVertexPointerDown(entity.id, vertexId, ev);
 
 	switch (entity.kind) {
 		case 'door': {
@@ -97,14 +88,12 @@ const EntityView: FunctionComponent<EntityViewProps> = memo(({
 		case 'block':
 			if (hidden) return null;
 			return (
-				<ModifiablePolygon
-					isValid={isValid}
+				<Polygon
+					showInvalidTexture={!isValid}
 					isPaint={false}
-					showCorners={showCorners}
 					fill={materialColors[entity.type]}
-					points={points}
-					onVertexPointerDown={onVertexDown}
-					onPolygonPointerDown={onPointerDown}
+					points={entity.params.vertices}
+					onPointerDown={onPointerDown}
 				/>
 			);
 		case 'ball': {
@@ -135,15 +124,13 @@ const EntityView: FunctionComponent<EntityViewProps> = memo(({
 		case 'paint':
 			if (hidden) return null;
 			return (
-				<ModifiablePolygon
-					isValid={isValid}
+				<Polygon
+					showInvalidTexture={!isValid}
 					isPaint
-					showCorners={showCorners}
 					fill={entity.params.fillColor}
 					alpha={entity.params.opacity}
-					points={points}
-					onVertexPointerDown={onVertexDown}
-					onPolygonPointerDown={onPointerDown}
+					points={entity.params.vertices}
+					onPointerDown={onPointerDown}
 				/>
 			);
 	}
@@ -152,15 +139,10 @@ EntityView.displayName = 'EntityView';
 
 const PixiApp: FunctionComponent = () => {
 	const entities = useEditorSelector((state) => selectLevel(state).entities);
-	const selectionIds = useEditorSelector((state) => state.editor.selectionIds);
-	const vertexSelectionIds = useEditorSelector((state) => state.editor.vertexSelectionIds);
 	const selectionBox = useEditorSelector((state) => state.editor.selectionBox);
 	const draft = useEditorSelector((state) => state.editor.draft);
 
-	const { onEntityPointerDown, onVertexPointerDown, onBackgroundPointerDown } = useCanvasPointerHandlers();
-
-	const selectionSet = useMemo(() => new Set(selectionIds), [selectionIds]);
-	const vertexSelectionSet = useMemo(() => new Set(vertexSelectionIds), [vertexSelectionIds]);
+	const { onEntityPointerDown, onHandlePointerDown, onBackgroundPointerDown } = useCanvasPointerHandlers();
 
 	return (
 		<Level onBackgroundPointerDown={onBackgroundPointerDown}>
@@ -170,14 +152,12 @@ const PixiApp: FunctionComponent = () => {
 					key={entity.id}
 					entity={entity}
 					hidden={entity.id === draft?.entityId}
-					showCorners={selectionSet.has(entity.id)}
-					vertexSelectionSet={vertexSelectionSet}
 					onEntityPointerDown={onEntityPointerDown}
-					onVertexPointerDown={onVertexPointerDown}
 				/>
 			))}
 			<OtherCorners />
-			{draft && <DraftPolygon draft={draft} entities={entities} vertexSelectionSet={vertexSelectionSet} onVertexPointerDown={onVertexPointerDown} onEntityPointerDown={onEntityPointerDown} />}
+			<Handles onPointerDown={onHandlePointerDown} />
+			{draft && <DraftPolygon draft={draft} entities={entities} onEntityPointerDown={onEntityPointerDown} />}
 			<DrawBoxPreview />
 			<DrawPreview />
 			{selectionBox && (

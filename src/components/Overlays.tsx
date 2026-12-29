@@ -19,11 +19,11 @@ const Layer = styled.div`
 
 const Side = styled.div`
 	position: absolute;
-	top: 12px;
-	inset-inline-start: 12px;
+	top: 8px;
+	inset-inline-start: 8px;
 	display: flex;
 	align-items: flex-start;
-	gap: 8px;
+	gap: 6px;
 
 	&.sideways {
 		top: 6px;
@@ -38,7 +38,7 @@ const Bottom = styled.div`
 	flex-direction: column;
 	align-items: center;
 	justify-content: flex-end;
-	gap: 8px;
+	gap: 6px;
 
 	&.sideways {
 		inset: 6px 6px max(6px, env(safe-area-inset-bottom));

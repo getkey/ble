@@ -12,7 +12,7 @@ const Container = styled.div`
 
 	input[type=range] {
 		width: 100%;
-		height: 28px;
+		height: calc(var(--ble-control) - 10px);
 		margin: 0;
 	}
 `;

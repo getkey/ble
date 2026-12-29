@@ -28,15 +28,15 @@ const GridSizeField: FunctionComponent = () => {
 
 const Corner = styled(Panel)`
 	position: absolute;
-	top: 12px;
-	inset-inline-end: 12px;
+	top: 8px;
+	inset-inline-end: 8px;
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	padding: 3px 3px 3px 12px;
+	padding: 2px 2px 2px 10px;
 
 	[dir=rtl] & {
-		padding: 3px 12px 3px 3px;
+		padding: 2px 10px 2px 2px;
 	}
 `;
 

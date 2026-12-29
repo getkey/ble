@@ -53,17 +53,17 @@ describe('tools and materials', () => {
 	test.each<LayoutKind>(['desktop', 'upright', 'sideways'])('the tools are radios named for screen readers (%s)', (layout) => {
 		const { store } = renderInEditor(<ToolRail />, undefined, { layout });
 		expect(group('Tools').getAllByRole('radio').map((el) => el.getAttribute('aria-label')))
-			.toEqual(['Select', 'Block', 'Shape', 'Circle', 'Hoppi', 'Door', 'Text']);
+			.toEqual(['Select', 'Shape', 'Circle', 'Hoppi', 'Door', 'Text']);
 		expect(radio('Select').checked).toBe(true);
-		fireEvent.click(radio('Block'));
-		expect(radio('Block').checked).toBe(true);
-		expect(store.getState().editor).toMatchObject({ tool: Tool.block, mode: EditorMode.addBlock });
+		fireEvent.click(radio('Shape'));
+		expect(radio('Shape').checked).toBe(true);
+		expect(store.getState().editor).toMatchObject({ tool: Tool.shape, mode: EditorMode.addBlock });
 	});
 
 	test('materials show with the tools that draw shapes, circles without paint', () => {
 		const { store } = renderInEditor(<Overlays />, createTestStore([]));
 		expect(maybe('radiogroup', 'Material')).toBeNull();
-		fireEvent.click(radio('Block'));
+		fireEvent.click(radio('Shape'));
 		expect(group('Material').getAllByRole('radio').map((el) => el.getAttribute('aria-label')))
 			.toEqual(['Normal', 'Ice', 'Bouncy', 'Breakable', 'Fire', 'Paint']);
 		fireEvent.click(radio('Paint'));
@@ -161,7 +161,7 @@ describe('undo steps and keys of fields that go away', () => {
 		fireEvent.focus(radius);
 		fireEvent.change(radius, { target: { value: '50' } });
 		act(() => { store.dispatch(setSelection([])); });
-		store.dispatch(pickTool(Tool.block));
+		store.dispatch(pickTool(Tool.circle));
 		store.dispatch(addShape({ x: 300, y: 300 }, null));
 		store.dispatch(undo());
 		expect(entitiesOf(store)).toMatchObject([{ params: { radius: 50 } }]);
@@ -260,16 +260,37 @@ describe('selection bar', () => {
 		expect(entitiesOf(store)[0]!.params).toMatchObject({ rightFacing: true });
 	});
 
-	test('a text: the English one in the bar, other languages under More options', () => {
+	test('a text: one language at a time in the bar, starting with English', () => {
 		const store = select([entity(AddType.text, 't')]);
 		const copy = () => (entitiesOf(store)[0]!.params as { copy: Record<string, string> }).copy;
-		fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), { target: { value: 'one\ntwo' } });
+		const field = (name: string) => screen.getByRole<HTMLTextAreaElement>('textbox', { name });
+		const language = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Language' });
+		const write = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+
+		expect(language.value).toBe('en');
+		write('Text (English)', 'one\ntwo');
+		fireEvent.change(language, { target: { value: 'es' } });
+		expect(field('Text (Español)').value).toBe('');
+		// looking at a language doesn't add it
 		expect(copy()).toEqual({ en: 'one\ntwo' });
-		more();
-		fireEvent.click(button('Add language'));
-		fireEvent.change(screen.getByRole('textbox', { name: 'Español' }), { target: { value: 'uno' } });
+		write('Text (Español)', 'uno');
 		expect(copy()).toEqual({ en: 'one\ntwo', es: 'uno' });
-		expect(maybe('textbox', 'English')).toBeNull();
+		expect([...language.options].slice(0, 3).map((option) => option.text)).toEqual(['English ✓', 'Español ✓', 'Français']);
+		// emptied, it's gone, but its field stays; English always exists
+		write('Text (Español)', '');
+		expect(copy()).toEqual({ en: 'one\ntwo' });
+		expect(field('Text (Español)').value).toBe('');
+		fireEvent.change(language, { target: { value: 'en' } });
+		write('Text (English)', '');
+		expect(copy()).toEqual({ en: '' });
+	});
+
+	test('Add corners is on the bar of a shape alone', () => {
+		const store = select([block('a'), block('b')]);
+		expect(maybe('button', 'Add corners')).toBeNull();
+		act(() => { store.dispatch(setSelection(['a'])); });
+		fireEvent.click(button('Add corners'));
+		expect(store.getState().editor).toMatchObject({ mode: EditorMode.addVertex, draft: { entityId: 'a' } });
 	});
 
 	test('several shapes: no active choice when they differ, one undo step for all', () => {
@@ -320,7 +341,7 @@ describe('selection bar', () => {
 
 	test('on a phone, the material of the shape just drawn is also the next one’s', () => {
 		const store = createTestStore([block('a')]);
-		store.dispatch(pickTool(Tool.block));
+		store.dispatch(pickTool(Tool.shape));
 		store.dispatch(setSelection(['a']));
 		renderInEditor(<Overlays />, store, { layout: 'upright' });
 		fireEvent.click(radio('Ice'));

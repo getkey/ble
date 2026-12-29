@@ -3,7 +3,6 @@ import { AddType, BlockType } from './entity';
 /** What pressing on the level does: select, or add this kind of thing */
 export enum Tool {
 	select = 'select',
-	block = 'block',
 	shape = 'shape',
 	circle = 'circle',
 	hoppi = 'hoppi',
@@ -25,7 +24,7 @@ export const MATERIALS: readonly Material[] = [
 ];
 
 export function toolHasMaterial(tool: Tool): boolean {
-	return tool === Tool.block || tool === Tool.shape || tool === Tool.circle;
+	return tool === Tool.shape || tool === Tool.circle;
 }
 
 /** The material `tool` draws with: the level format has no painted circle, so those are normal */
@@ -65,13 +64,12 @@ export function addTypeFor(tool: Tool, material: Material): AddType {
 	}
 }
 
-export const TOOLS: readonly Tool[] = [Tool.select, Tool.block, Tool.shape, Tool.circle, Tool.hoppi, Tool.door, Tool.text];
+export const TOOLS: readonly Tool[] = [Tool.select, Tool.shape, Tool.circle, Tool.hoppi, Tool.door, Tool.text];
 
 /** The key that picks each tool */
 export const TOOL_KEYS: Record<Tool, string> = {
 	[Tool.select]: 'v',
-	[Tool.block]: 'b',
-	[Tool.shape]: 'p',
+	[Tool.shape]: 's',
 	[Tool.circle]: 'c',
 	[Tool.hoppi]: 'h',
 	[Tool.door]: 'd',

@@ -70,15 +70,14 @@ export const SegmentGroup = styled.div`
 	flex: none;
 	display: flex;
 	gap: 2px;
-	padding: 2px;
 	border-radius: 6px;
 	background: ${theme.raised};
 `;
 
 export const SegmentItem = styled(Option)`
 	min-width: 36px;
-	height: 40px;
-	padding: 0 10px;
+	height: var(--ble-control);
+	padding: 0 9px;
 	gap: 6px;
 	border-radius: 4px;
 	white-space: nowrap;

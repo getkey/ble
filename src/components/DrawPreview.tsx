@@ -4,7 +4,7 @@ import type { Graphics } from 'pixi.js';
 import { lineWidth, selectColor } from '../config';
 import { useEditorSelector } from '../hooks/useEditorStore';
 import { usePlacementPreview } from '../hooks/usePlacementPreview';
-import { blockCorners, circleFrom } from '../store/index';
+import { rectangleFrom, circleFrom } from '../store/index';
 import { EditorMode } from '../types/editor';
 import { Tool, materialFor } from '../types/tool';
 import { cornerRadius as pointRadius, drawMaterial, materialColors } from './look';
@@ -20,7 +20,7 @@ const ringRadius = 12;
  * Red point and edges: the click is refused (the path would cross itself). Red closing edge only: the point
  * can be placed, but the shape can't be finished like that yet.
  */
-/** The block or circle being dragged out, as it will be */
+/** The rectangle or circle being dragged out, as it will be */
 export const DrawBoxPreview: FunctionComponent = () => {
 	const box = useEditorSelector((state) => state.editor.drawBox);
 	const tool = useEditorSelector((state) => state.editor.tool);
@@ -35,7 +35,7 @@ export const DrawBoxPreview: FunctionComponent = () => {
 			if (!circle) return;
 			g.circle(circle.center.x, circle.center.y, circle.radius);
 		} else {
-			const corners = blockCorners(box.start, box.end, cell);
+			const corners = rectangleFrom(box.start, box.end, cell);
 			if (!corners) return;
 			const { min, max } = corners;
 			g.rect(min.x, min.y, max.x - min.x, max.y - min.y);

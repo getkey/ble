@@ -65,7 +65,7 @@ export const controlCss = css`
 
 export const Panel = styled.div`
 	box-sizing: border-box;
-	padding: 6px;
+	padding: 4px;
 	background: ${theme.panel};
 	border: 1px solid ${theme.line};
 	border-radius: 8px;
@@ -75,8 +75,8 @@ export const Panel = styled.div`
 export const IconButton = styled.button<{ danger?: boolean }>`
 	${controlCss}
 	flex: none;
-	width: 40px;
-	height: 44px;
+	width: var(--ble-control);
+	height: var(--ble-control);
 	padding: 0;
 	display: flex;
 	align-items: center;
@@ -92,8 +92,8 @@ export const IconButton = styled.button<{ danger?: boolean }>`
 export const TextButton = styled.button<{ look?: 'primary' | 'danger' }>`
 	${controlCss}
 	flex: none;
-	min-height: 40px;
-	padding: 0 14px;
+	min-height: var(--ble-control);
+	padding: 0 12px;
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -106,7 +106,7 @@ export const TextButton = styled.button<{ look?: 'primary' | 'danger' }>`
 
 export const fieldCss = css`
 	box-sizing: border-box;
-	min-height: 40px;
+	min-height: var(--ble-control);
 	padding: 0 8px;
 	border: 1px solid ${theme.line};
 	border-radius: 6px;
@@ -120,8 +120,8 @@ export const fieldCss = css`
 export const Divider = styled.div`
 	flex: none;
 	width: 1px;
-	height: 28px;
-	margin: 0 4px;
+	height: 22px;
+	margin: 0 3px;
 	background: ${theme.line};
 `;
 
@@ -131,7 +131,7 @@ export const FieldRow = styled.label`
 	align-items: center;
 	justify-content: space-between;
 	gap: 12px;
-	min-height: 40px;
+	min-height: var(--ble-control);
 `;
 
 export const Checkbox = styled.input`

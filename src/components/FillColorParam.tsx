@@ -10,9 +10,9 @@ import { FieldRow, fieldCss } from './ui';
 
 const ColorInput = styled.input`
 	${fieldCss}
-	width: 72px;
-	height: 40px;
-	padding: 4px;
+	width: 60px;
+	height: var(--ble-control);
+	padding: 3px;
 `;
 
 type Props = {

@@ -100,7 +100,7 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 	return (
 		<EditorHostContext.Provider value={host}>
 			<LayoutContext.Provider value={layout}>
-				<div className="ble-editor" lang={activeLang} dir={dir} ref={rootRef}>
+				<div className={layout.touch ? 'ble-editor' : 'ble-editor compact'} lang={activeLang} dir={dir} ref={rootRef}>
 					<TopBar />
 					<div className="ble-stage">
 						<div className="ble-canvas" ref={canvasContainerRef}>
@@ -125,7 +125,7 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 						containerId={EDITOR_TOAST_CONTAINER}
 						// away from the tools and the selection bar
 						position="top-center"
-						style={{ top: 64 }}
+						style={{ top: 52 }}
 						theme="dark"
 						rtl={dir === 'rtl'}
 						transition={Zoom} // less distracting

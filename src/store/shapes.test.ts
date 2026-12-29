@@ -23,6 +23,7 @@ import {
 	editorRedo,
 	finishDrawing,
 	fitLevel,
+	moveCircleEdge,
 	pasteFromSystem,
 	pickTool,
 	placeVertexAt,
@@ -31,7 +32,7 @@ import {
 	startAddingCorners,
 	type EditorStore,
 } from './index';
-import { addEntities, reorderEntities, setEntitiesMaterial, setEntitiesStatic, undo } from './levelSlice';
+import { addEntities, insertVertex, reorderEntities, setEntitiesMaterial, setEntitiesStatic, undo } from './levelSlice';
 import type { BlockEntity, EditorEntity, LevelState } from './types';
 
 beforeAll(() => {
@@ -69,9 +70,9 @@ const cornersOf = (entity: EditorEntity | undefined) => (entity?.kind === 'block
 	: undefined);
 
 describe('tools', () => {
-	test('a dragged block is snapped, selected, one undo step, and the tool stays', () => {
+	test('a dragged rectangle is snapped, selected, one undo step, and the tool stays', () => {
 		const store = storeWith();
-		store.dispatch(pickTool(Tool.block));
+		store.dispatch(pickTool(Tool.shape));
 		expect(store.getState().editor.mode).toBe(EditorMode.addBlock);
 		store.dispatch(setMaterial(BlockType.ice));
 		store.dispatch(addShape({ x: 10, y: 10 }, { x: 130, y: 70 }));
@@ -81,47 +82,67 @@ describe('tools', () => {
 		expect(cornersOf(block)).toEqual([[0, 0], [120, 0], [120, 60], [0, 60]]);
 		expect(() => exportValidLevel(selectLevel(store.getState()))).not.toThrow();
 		expect(steps(store)).toBe(1);
-		expect(store.getState().editor).toMatchObject({ tool: Tool.block, mode: EditorMode.addBlock, selectionIds: [block!.id] });
+		expect(store.getState().editor).toMatchObject({ tool: Tool.shape, mode: EditorMode.addBlock, selectionIds: [block!.id] });
 	});
 
-	test('dragged in any direction, a block is the same', () => {
+	test('dragged in any direction, a rectangle is the same', () => {
 		const store = storeWith();
-		store.dispatch(pickTool(Tool.block));
+		store.dispatch(pickTool(Tool.shape));
 		store.dispatch(addShape({ x: 130, y: 70 }, { x: 10, y: 10 }));
 		expect(cornersOf(entitiesOf(store)[0])).toEqual([[0, 0], [120, 0], [120, 60], [0, 60]]);
 	});
 
-	test('a click places the grid cell under the pointer; a flat drag adds nothing', () => {
+	test('a flat drag adds nothing, and a click is not a rectangle', () => {
 		const store = storeWith();
-		store.dispatch(pickTool(Tool.block));
-		store.dispatch(addShape({ x: 70, y: -10 }, null));
-		expect(cornersOf(entitiesOf(store)[0])).toEqual([[60, -60], [120, -60], [120, 0], [60, 0]]);
+		store.dispatch(pickTool(Tool.shape));
 		store.dispatch(addShape({ x: 0, y: 0 }, { x: 120, y: 10 }));
-		expect(entitiesOf(store)).toHaveLength(1);
+		store.dispatch(addShape({ x: 0, y: 0 }, null));
+		expect(entitiesOf(store)).toHaveLength(0);
 	});
 
-	test('without a grid, a click places 60 around the pointer', () => {
-		const store = storeWith([], 0);
-		store.dispatch(pickTool(Tool.block));
-		store.dispatch(addShape({ x: 100, y: 100 }, null));
-		expect(cornersOf(entitiesOf(store)[0])).toEqual([[70, 70], [130, 70], [130, 130], [70, 130]]);
-		store.dispatch(pickTool(Tool.circle));
-		store.dispatch(addShape({ x: 5, y: 5 }, null));
-		expect(entitiesOf(store)[1]).toMatchObject({ kind: 'ball', params: { x: 5, y: 5, radius: 30 } });
-	});
-
-	test('circles: a click is one cell wide, a drag goes to the pointer, never paint', () => {
+	test('a clicked circle is one cell wide, 60 without a grid; never paint', () => {
 		const store = storeWith();
 		store.dispatch(setMaterial('paint'));
 		store.dispatch(pickTool(Tool.circle));
 		store.dispatch(addShape({ x: 62, y: 58 }, null));
-		store.dispatch(addShape({ x: 0, y: 0 }, { x: 0, y: 118 }));
-		store.dispatch(addShape({ x: 0, y: 0 }, { x: 2, y: 10 }));
-		expect(entitiesOf(store).map((e) => [e.kind, e.type, 'radius' in e.params && e.params.radius])).toEqual([
-			['ball', 'normal', 30],
-			['ball', 'normal', 120],
-		]);
+		expect(entitiesOf(store)[0]).toMatchObject({ kind: 'ball', type: 'normal', params: { x: 60, y: 60, radius: 30 } });
 		expect(store.getState().editor.material).toBe('paint');
+
+		const free = storeWith([], 0);
+		free.dispatch(pickTool(Tool.circle));
+		free.dispatch(addShape({ x: 5, y: 5 }, null));
+		expect(entitiesOf(free)[0]).toMatchObject({ params: { x: 5, y: 5, radius: 30 } });
+	});
+
+	test('a dragged circle goes through the grid point it was dragged to', () => {
+		const store = storeWith();
+		store.dispatch(pickTool(Tool.circle));
+		store.dispatch(addShape({ x: 2, y: 1 }, { x: 178, y: 243 }));
+		expect(entitiesOf(store)[0]).toMatchObject({ params: { x: 0, y: 0, radius: 300 } });
+		expect(store.getState().editor.edgeHandle?.angle).toBeCloseTo(Math.atan2(240, 180));
+		// on its own centre: no circle
+		store.dispatch(addShape({ x: 0, y: 0 }, { x: 2, y: 10 }));
+		expect(entitiesOf(store)).toHaveLength(1);
+		expect(steps(store)).toBe(1);
+	});
+
+	test('pulling the edge of a circle sets its radius, never to nothing', () => {
+		const store = storeWith([{ id: 'c', kind: 'ball', type: BlockType.normal, params: { isStatic: true, x: 60, y: 60, radius: 30 } }]);
+		const radius = () => { const [e] = entitiesOf(store); return e?.kind === 'ball' ? e.params.radius : null; };
+		store.dispatch(moveCircleEdge('c', { x: 118, y: 125 }));
+		expect(radius()).toBe(84.85); // to 120, 120
+		expect(store.getState().editor.edgeHandle).toEqual({ id: 'c', angle: Math.PI / 4 });
+		store.dispatch(moveCircleEdge('c', { x: 61, y: 61 }));
+		expect(radius()).toBe(84.85);
+		expect(() => exportValidLevel(selectLevel(store.getState()))).not.toThrow();
+	});
+
+	test('a corner put in an edge goes after the one the edge starts from', () => {
+		const store = storeWith([square('a', 0)]);
+		store.dispatch(insertVertex({ entityId: 'a', afterId: 'a3', vertex: { id: 'new', x: -30, y: 30 } }));
+		expect(cornersOf(entitiesOf(store)[0])).toEqual([[0, 0], [60, 0], [60, 60], [0, 60], [-30, 30]]);
+		store.dispatch(insertVertex({ entityId: 'a', afterId: 'gone', vertex: { id: 'x', x: 0, y: 0 } }));
+		expect(steps(store)).toBe(1);
 	});
 
 	test('Hoppi, Door and Text go back to Select, with the new one selected', () => {
@@ -162,7 +183,7 @@ describe('tools', () => {
 		const store = storeWith();
 		// a spiral: closing it would go through its own edges
 		draw(store, [[0, 0], [60, 0], [60, 60], [-60, 60], [-60, -60], [180, -60], [180, 30]]);
-		store.dispatch(pickTool(Tool.block));
+		store.dispatch(pickTool(Tool.circle));
 		expect(store.getState().editor).toMatchObject({ tool: Tool.shape, mode: EditorMode.addVertex });
 		expect(editorToast.error).toHaveBeenCalled();
 	});
@@ -192,7 +213,7 @@ describe('tools', () => {
 	test('a tool picked while panning is the one the pan goes back to', () => {
 		const store = storeWith();
 		store.dispatch(setMode(EditorMode.pan));
-		store.dispatch(pickTool(Tool.block));
+		store.dispatch(pickTool(Tool.shape));
 		store.dispatch(restoreMode());
 		expect(store.getState().editor.mode).toBe(EditorMode.addBlock);
 		draw(store, [[0, 0], [60, 0]]);
@@ -210,7 +231,7 @@ describe('tools', () => {
 		expect(store.getState().editor.selectSeveral).toBe(false);
 		store.dispatch(setSelection(['a']));
 		store.dispatch(setSelectSeveral(true));
-		store.dispatch(setTool(Tool.block));
+		store.dispatch(setTool(Tool.shape));
 		expect(store.getState().editor.selectSeveral).toBe(false);
 	});
 });

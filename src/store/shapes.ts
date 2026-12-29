@@ -1,4 +1,4 @@
-/** Picking a tool, drawing blocks and circles by dragging, duplicating, and showing the whole level */
+/** Picking a tool, drawing rectangles and circles by dragging, duplicating, and showing the whole level */
 
 import { nanoid } from 'nanoid';
 
@@ -7,13 +7,13 @@ import { Tool, addTypeFor, type Material } from '../types/tool';
 import { snapToGrid } from '../utils/geom';
 import { selectAndCleanEntities } from './actions';
 import { finishDrawing } from './drawing';
-import { MAX_SCALE, MIN_SCALE, addToSelection, setDraftEntity, setMaterial, setPosition, setScale, setTool } from './editorSlice';
+import { MAX_SCALE, MIN_SCALE, addToSelection, setDraftEntity, setEdgeHandle, setMaterial, setPosition, setScale, setTool } from './editorSlice';
 import { boxCenter, createDefaultEntity, isPolygonEntity, selectionAsAabb, translateEntityInPlace } from './geometry';
 import type { EditorDispatch, EditorRootState } from './index';
-import { addEntities } from './levelSlice';
+import { addEntities, setEntityRadius } from './levelSlice';
 import { selectLevel, selectSelectedEntities } from './selectors';
 
-/** How big a click makes things without a grid: the default grid's cell */
+/** How big a click makes circles without a grid: the default grid's cell */
 const DEFAULT_CELL = 60;
 /** How far a duplicate goes without a grid */
 const DUPLICATE_OFFSET = 20;
@@ -53,15 +53,8 @@ export function selectAll() {
 	};
 }
 
-/** What dragging from `start` to `end` (or clicking at `start`, without `end`) draws, or null if it's flat */
-export function blockCorners(start: IPoint, end: IPoint | null, cell: number): { min: IPoint; max: IPoint } | null {
-	if (end === null) {
-		const min = cell > 0
-			? { x: Math.floor(start.x / cell) * cell, y: Math.floor(start.y / cell) * cell }
-			: { x: start.x - DEFAULT_CELL / 2, y: start.y - DEFAULT_CELL / 2 };
-		const size = cell > 0 ? cell : DEFAULT_CELL;
-		return { min, max: { x: min.x + size, y: min.y + size } };
-	}
+/** The rectangle that dragging from `start` to `end` draws, or null if it's flat */
+export function rectangleFrom(start: IPoint, end: IPoint, cell: number): { min: IPoint; max: IPoint } | null {
 	const a = snapToGrid(start, cell);
 	const b = snapToGrid(end, cell);
 	if (a.x === b.x || a.y === b.y) return null;
@@ -71,16 +64,39 @@ export function blockCorners(start: IPoint, end: IPoint | null, cell: number): {
 	};
 }
 
-/** Same for a circle, from its centre. Its radius goes by half cells: a circle can fill any whole number of them. */
-export function circleFrom(start: IPoint, end: IPoint | null, cell: number): { center: IPoint; radius: number } | null {
-	const center = snapToGrid(start, cell);
-	const step = cell > 0 ? cell / 2 : 1;
-	if (end === null) return { center, radius: Math.max(1, (cell > 0 ? cell : DEFAULT_CELL) / 2) };
-	const radius = Math.round(Math.hypot(end.x - center.x, end.y - center.y) / step) * step;
-	return radius > 0 ? { center, radius } : null;
+export type RadiusTo = { radius: number; angle: number };
+
+/** The radius that puts a circle's edge on `point` (on the grid), and in which direction that is; null at its centre */
+export function radiusTo(center: IPoint, point: IPoint, cell: number): RadiusTo | null {
+	const edge = snapToGrid(point, cell);
+	const [dx, dy] = [edge.x - center.x, edge.y - center.y];
+	// hundredths are more than precise enough, and readable in the radius field
+	const radius = Math.round(Math.hypot(dx, dy) * 100) / 100;
+	return radius > 0 ? { radius, angle: Math.atan2(dy, dx) } : null;
 }
 
-/** Adds the block or circle drawn from `start` to `end` (world positions), or a click's at `start`. The tool stays. */
+/** The circle around `start` with `end` on its edge; a click (no `end`) makes one a cell wide */
+export function circleFrom(start: IPoint, end: IPoint | null, cell: number): ({ center: IPoint } & RadiusTo) | null {
+	const center = snapToGrid(start, cell);
+	if (end === null) return { center, radius: Math.max(1, (cell > 0 ? cell : DEFAULT_CELL) / 2), angle: 0 };
+	const edge = radiusTo(center, end, cell);
+	return edge && { center, ...edge };
+}
+
+/** Drags the edge of a circle to `point` */
+export function moveCircleEdge(id: string, point: IPoint) {
+	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
+		const state = getState();
+		const circle = selectLevel(state).entities.find((e) => e.id === id);
+		if (circle?.kind !== 'ball') return;
+		const edge = radiusTo(circle.params, point, state.editor.gridCellSize);
+		if (!edge) return;
+		dispatch(setEntityRadius({ id, radius: edge.radius }));
+		dispatch(setEdgeHandle({ id, angle: edge.angle }));
+	};
+}
+
+/** Adds the rectangle or circle dragged from `start` to `end` (world positions), or a clicked circle. The tool stays. */
 export function addShape(start: IPoint, end: IPoint | null) {
 	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
 		const { tool, material, gridCellSize } = getState().editor;
@@ -89,8 +105,9 @@ export function addShape(start: IPoint, end: IPoint | null) {
 			const circle = circleFrom(start, end, gridCellSize);
 			if (!circle) return;
 			Object.assign(entity.params, { ...circle.center, radius: circle.radius });
-		} else if (isPolygonEntity(entity)) {
-			const corners = blockCorners(start, end, gridCellSize);
+			dispatch(setEdgeHandle({ id: entity.id, angle: circle.angle }));
+		} else if (isPolygonEntity(entity) && end) {
+			const corners = rectangleFrom(start, end, gridCellSize);
 			if (!corners) return;
 			const { min, max } = corners;
 			entity.params.vertices = [min, { x: max.x, y: min.y }, max, { x: min.x, y: max.y }].map(({ x, y }) => ({ id: nanoid(), x, y }));

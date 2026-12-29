@@ -21,16 +21,16 @@ const activeCss = `
 
 const Column = styled(Panel)`
 	flex: none;
-	width: 80px;
+	width: 66px;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
 `;
 const ColumnItem = styled(Option)`
-	min-height: 54px;
+	min-height: 44px;
 	flex-direction: column;
-	gap: 2px;
-	font-size: 12px;
+	gap: 1px;
+	font-size: 11px;
 	text-align: center;
 	line-height: 1.1;
 	overflow-wrap: anywhere;
@@ -64,7 +64,7 @@ const Row = styled.div`
 const RowItem = styled(Option)`
 	flex: 1 1 40px;
 	min-width: 0;
-	height: 48px;
+	height: 44px;
 	gap: 6px;
 	font-size: 13px;
 
@@ -100,7 +100,7 @@ const ToolRail: FunctionComponent = () => {
 		title: `${label(value)} (${TOOL_KEYS[value].toUpperCase()})`,
 		content: (
 			<>
-				<Icon name={value} size={24} />
+				<Icon name={value} size={layout === 'desktop' ? 20 : 24} />
 				{layout !== 'sideways' && <span>{label(value)}</span>}
 			</>
 		),

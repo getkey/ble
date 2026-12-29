@@ -25,7 +25,7 @@ const Popup = styled.div`
 	overflow-y: auto;
 	display: flex;
 	flex-direction: column;
-	padding: 6px;
+	padding: 4px;
 	background: ${theme.panel};
 	color: ${theme.text};
 	border: 1px solid ${theme.line};
@@ -47,7 +47,7 @@ const MenuItem = styled.button<{ danger?: boolean }>`
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	min-height: 40px;
+	min-height: var(--ble-control);
 	padding: 0 12px;
 	white-space: nowrap;
 	text-align: start;

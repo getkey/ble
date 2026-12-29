@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import type { FederatedPointerEvent } from 'pixi.js';
+import { nanoid } from 'nanoid';
 import {
 	Box,
 	pointInCircle,
@@ -46,6 +47,7 @@ import {
 	editorRedo,
 	editorUndo,
 	finishDrawing,
+	moveCircleEdge,
 	pasteFromClipboard,
 	pickTool,
 	placeVertexAt,
@@ -60,6 +62,7 @@ import {
 	type EditorStore,
 } from '../store/index';
 import {
+	insertVertex,
 	mergeRedundantVertices,
 	moveEntities,
 	moveVertices,
@@ -75,7 +78,7 @@ import { isAdditive, isShortcut } from '../utils/event';
 import { snapBoxToGrid, snapToGrid } from '../utils/geom';
 import { cornerRadius } from '../components/look';
 import { cancelDrag, isDragging, startDrag } from './dragTracker';
-import { cornersOf, nearestCorner, reachInside, toolForKey, type Corner } from './touch';
+import { cornersOf, handlesOf, nearestCorner, nearestHandle, reachInside, toolForKey, type Corner, type Handle } from './touch';
 import { useEditorStore } from './useEditorStore';
 
 const DOUBLE_CLICK_MS = 400;
@@ -159,13 +162,13 @@ function followPan(store: EditorStore, start: ScreenPoint): (ev: ScreenPoint) =>
  * The handle a finger takes among those of the selected shapes, `pressedId` being the object right under it. With a
  * tool that draws, the next grid cell has to stay free for the next shape.
  */
-function handleUnderFinger(state: EditorRootState, point: IPoint, pressedId: string | undefined): Corner | null {
+function handleUnderFinger(state: EditorRootState, point: IPoint, pressedId: string | undefined): Handle | null {
 	const { scale, tool, gridCellSize } = state.editor;
 	const pressed = pressedId === undefined ? undefined : selectLevel(state).entities.find((e) => e.id === pressedId);
 	let reach = TOUCH_CORNER_DISTANCE / scale;
 	if (pressed) reach = reachInside(entityAsAabb(pressed), reach);
 	else if (tool !== Tool.select && gridCellSize > 0) reach = reachInside({ w: gridCellSize, h: gridCellSize }, reach);
-	return nearestCorner(cornersOf(selectSelectedEntities(state)), point, reach);
+	return nearestHandle(handlesOf(selectSelectedEntities(state), state.editor), point, reach);
 }
 
 /** The corner a finger at `point` means while drawing: one within reach, unless the grid has a nearer point */
@@ -531,8 +534,8 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 
 type Hit = {
 	entityId: string;
-	/** pressed on this corner of it */
-	vertexId?: string;
+	/** pressed on this handle of it */
+	handle?: Handle;
 };
 
 /** The pointer that was pressed, in the page's pixels */
@@ -600,6 +603,29 @@ function moveSelection(store: EditorStore, start: ScreenPoint): PressHandlers {
 	};
 }
 
+/** Pulls a handle: moves its corner, makes one in the middle of an edge, or sets a circle's radius */
+function dragHandle(store: EditorStore, { entityId, kind, vertexId, x, y }: Handle): PressHandlers {
+	if (kind === 'edge') {
+		return {
+			onDragStart: () => store.dispatch(startUndoGroup()),
+			onMove: (ev) => store.dispatch(moveCircleEdge(entityId, toWorld(store.getState().editor, ev))),
+			onDragEnd: () => store.dispatch(stopUndoGroup()),
+		};
+	}
+	const id = kind === 'corner' ? vertexId! : nanoid();
+	const move = moveCorners(store, entityId, id);
+	return {
+		...move,
+		onDragStart: () => {
+			// before the corner is there, so that both are one undo step
+			move.onDragStart?.();
+			if (kind === 'middle') store.dispatch(insertVertex({ entityId, afterId: vertexId!, vertex: { id, x, y } }));
+			if (store.getState().editor.selectSeveral) store.dispatch(addVertexToSelection({ entityId, vertexId: id }));
+			else selectCorner(store, entityId, id);
+		},
+	};
+}
+
 /** Moves the corner `vertexId` along with the pointer, on the grid, and the other selected corners with it */
 function moveCorners(store: EditorStore, entityId: string, vertexId: string): PressHandlers {
 	return {
@@ -660,8 +686,8 @@ function selectArea(store: EditorStore, start: ScreenPoint, isAdding: (ev: Point
 	};
 }
 
-/** Drags out a block or circle; a click makes one of a grid cell */
-function drawShape(store: EditorStore, press: Press): PressHandlers {
+/** Drags out a rectangle or circle */
+function dragShape(store: EditorStore, press: Press): PressHandlers {
 	const start = toWorld(store.getState().editor, press);
 	return {
 		onMove: (ev) => store.dispatch(setDrawBox({ start, end: toWorld(store.getState().editor, ev) })),
@@ -669,7 +695,6 @@ function drawShape(store: EditorStore, press: Press): PressHandlers {
 			store.dispatch(setDrawBox(null));
 			if (ev) store.dispatch(addShape(start, toWorld(store.getState().editor, ev)));
 		},
-		onClick: () => store.dispatch(addShape(start, null)),
 	};
 }
 
@@ -698,6 +723,11 @@ function selectCorner(store: EditorStore, entityId: string, vertexId: string): v
 	store.dispatch(setVertexSelection({ entityIds: [entityId], vertexIds: [vertexId] }));
 }
 
+/** A click in the middle of an edge draws more corners into it; a corner is selected by the press itself */
+function clickHandle(store: EditorStore, handle: Handle): void {
+	if (handle.kind === 'middle') store.dispatch(startEditingPolygon(handle.entityId, handle));
+}
+
 /** A click on an object that was already selected gives up its selected corners */
 function clearCorners(store: EditorStore): void {
 	const { selectionIds, vertexSelectionIds } = store.getState().editor;
@@ -712,34 +742,37 @@ function pressWithDrawingTool(store: EditorStore, press: Press, pressed: Hit | n
 	let hit = pressed;
 	if (press.pointerType === 'touch' && mode === EditorMode.addBlock && toolHasMaterial(tool) && selectionIds.length > 0) {
 		const near = handleUnderFinger(state, toWorld(state.editor, press), pressed?.entityId);
-		if (near) hit = { entityId: near.entityId, vertexId: near.vertex.id };
+		if (near) hit = { entityId: near.entityId, handle: near };
 	}
-	const drawsShape = tool === Tool.block || tool === Tool.circle;
 
 	const clickPlaces = (): void => place(store, placementPoint(store, press));
 
-	// the object just drawn is selected: dragging it (or its corners) changes it, without going back to Select
+	// the object just drawn is selected: dragging it (or its handles) changes it, without going back to Select
 	if (mode === EditorMode.addBlock && hit && toolHasMaterial(tool) && selectionIds.includes(hit.entityId)) {
-		const { entityId, vertexId } = hit;
-		const drag = vertexId === undefined ? moveSelection(store, press) : moveCorners(store, entityId, vertexId);
+		const { handle } = hit;
 		followPress(store, press, {
-			...drag,
-			onDragStart: () => {
-				if (vertexId !== undefined) selectCorner(store, entityId, vertexId);
-				drag.onDragStart?.();
-			},
+			...(handle ? dragHandle(store, handle) : moveSelection(store, press)),
 			onClick: () => {
-				if (!drawsShape) clickPlaces();
-				// a finger beside the shape, near its corner: a tap is for the cell it's in
-				else if (pressed?.entityId !== entityId) store.dispatch(addShape(toWorld(store.getState().editor, press), null));
-				else if (vertexId !== undefined) selectCorner(store, entityId, vertexId);
-				else clearCorners(store);
+				if (tool === Tool.shape) {
+					if (handle?.kind === 'middle' && press.pointerType !== 'touch') clickHandle(store, handle);
+					else clickPlaces();
+				} else if (pressed?.entityId !== hit.entityId) {
+					// a finger beside the circle, near its handle: a tap is for the cell it's in
+					store.dispatch(addShape(toWorld(store.getState().editor, press), null));
+				}
 			},
 		});
 		return;
 	}
-	if (mode === EditorMode.addBlock && drawsShape) {
-		followPress(store, press, drawShape(store, press));
+	if (mode === EditorMode.addBlock && toolHasMaterial(tool)) {
+		followPress(store, press, {
+			...dragShape(store, press),
+			// a rectangle or circle by dragging; a click starts a shape corner by corner
+			onClick: () => {
+				if (tool === Tool.shape) clickPlaces();
+				else store.dispatch(addShape(toWorld(store.getState().editor, press), null));
+			},
+		});
 		return;
 	}
 	if (press.pointerType === 'touch') {
@@ -765,11 +798,13 @@ function pressWithMouse(store: EditorStore, press: Press, hit: Hit | null, isDou
 		return;
 	}
 
-	const { vertexId } = hit;
-	if (vertexId !== undefined) {
-		if (additive) toggleCorner(store, entity.id, vertexId);
-		else selectCorner(store, entity.id, vertexId);
-		followPress(store, press, moveCorners(store, entity.id, vertexId));
+	const { handle } = hit;
+	if (handle) {
+		if (handle.kind === 'corner') {
+			if (additive) toggleCorner(store, entity.id, handle.vertexId!);
+			else selectCorner(store, entity.id, handle.vertexId!);
+		}
+		followPress(store, press, { ...dragHandle(store, handle), onClick: () => clickHandle(store, handle) });
 		return;
 	}
 
@@ -799,27 +834,10 @@ function pressWithFinger(store: EditorStore, press: Press, pressed: Hit | null, 
 	const { entities } = selectLevel(state);
 	const { selectSeveral } = editor;
 	const selectedIds = new Set(editor.selectionIds);
-	const corner = handleUnderFinger(state, toWorld(editor, press), pressed?.entityId);
+	const handle = handleUnderFinger(state, toWorld(editor, press), pressed?.entityId);
 
-	if (corner) {
-		const { entityId, vertex } = corner;
-		const drag = moveCorners(store, entityId, vertex.id);
-		followPress(store, press, {
-			...drag,
-			onDragStart: () => {
-				if (selectSeveral) store.dispatch(addVertexToSelection({ entityId, vertexId: vertex.id }));
-				else selectCorner(store, entityId, vertex.id);
-				drag.onDragStart?.();
-			},
-			onClick: () => {
-				if (selectSeveral) toggleCorner(store, entityId, vertex.id);
-				else selectCorner(store, entityId, vertex.id);
-			},
-		});
-		return;
-	}
-
-	const entity = pressed && entities.find((e) => e.id === pressed.entityId);
+	const entityId = handle?.entityId ?? pressed?.entityId;
+	const entity = entities.find((e) => e.id === entityId);
 	const onClick = (): void => {
 		if (!entity) {
 			if (!selectSeveral) store.dispatch(selectAndCleanEntities([]));
@@ -833,7 +851,17 @@ function pressWithFinger(store: EditorStore, press: Press, pressed: Hit | null, 
 			store.dispatch(selectAndCleanEntities([entity.id]));
 		}
 	};
-	if (selectSeveral) {
+	if (handle) {
+		followPress(store, press, {
+			...dragHandle(store, handle),
+			onClick: () => {
+				// a tap on another handle is one on its object: with a finger it's easily hit by accident
+				if (handle.kind !== 'corner') onClick();
+				else if (selectSeveral) toggleCorner(store, handle.entityId, handle.vertexId!);
+				else selectCorner(store, handle.entityId, handle.vertexId!);
+			},
+		});
+	} else if (selectSeveral) {
 		followPress(store, press, { ...selectArea(store, press, () => true), onClick });
 	} else if (entity && selectedIds.has(entity.id)) {
 		followPress(store, press, { ...moveSelection(store, press), onClick });
@@ -887,8 +915,8 @@ export function useCanvasPointerHandlers() {
 	}, [store]);
 
 	const onEntityPointerDown = useCallback((entityId: string, ev: FederatedPointerEvent) => onPress(ev, { entityId }), [onPress]);
-	const onVertexPointerDown = useCallback(
-		(entityId: string, vertexId: string, ev: FederatedPointerEvent) => onPress(ev, { entityId, vertexId }),
+	const onHandlePointerDown = useCallback(
+		(handle: Handle, ev: FederatedPointerEvent) => onPress(ev, { entityId: handle.entityId, handle }),
 		[onPress],
 	);
 	const onBackgroundPointerDown = useCallback((ev: FederatedPointerEvent) => onPress(ev, null), [onPress]);
@@ -898,7 +926,7 @@ export function useCanvasPointerHandlers() {
 
 	return {
 		onEntityPointerDown,
-		onVertexPointerDown,
+		onHandlePointerDown,
 		onBackgroundPointerDown,
 	};
 }

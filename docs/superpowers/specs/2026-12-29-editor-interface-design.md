@@ -40,9 +40,9 @@ The first mockup had the floating bar. Fable's review found the faults above, an
 
 **"..." menu.** Copy, Cut, Paste, Select all, Level settings (star times), Import, Export, Keyboard shortcuts (a list), Clear the level. Clear stays undoable and asks nothing, as today. Paste reads the clipboard; if the browser refuses, a message says so.
 
-**Tools.** Select, Block, Shape, Circle, Hoppi, Door, Text. The Pan and "Add vertex" buttons go away; their functions stay (see Moving around and Shape).
+**Tools.** Select, Shape, Circle, Hoppi, Door, Text. The Pan and "Add vertex" buttons go away; their functions stay (see Moving around and Shape).
 
-**Materials.** Normal, Ice, Bouncy, Breakable, Fire, then Paint set apart. Each has its own icon as well as its colour. They open beside the tools while Block, Shape or Circle is active. Circle has no Paint, because the level format has no painted circle. The editor remembers the last material until it closes.
+**Materials.** Normal, Ice, Bouncy, Breakable, Fire, then Paint set apart. Each has its own icon as well as its colour. They open beside the tools while Shape or Circle is active. Circle has no Paint, because the level format has no painted circle. The editor remembers the last material until it closes.
 
 **Grid.** Grid size field, 0 for none, and "Whole level", which zooms and moves the view so that every object fits, within today's zoom limits. On phones both are in the "..." menu.
 
@@ -60,16 +60,16 @@ The layout follows the space the editor itself gets, not the window.
 | Narrower, at least 560 tall | Upright phone: tools in a row at the very bottom, bar of two rows above it. Only the active tool shows its label. Upload is in the "..." menu |
 | Less than 560 tall | Sideways phone: tools as icons in two columns, bar in one row across the bottom |
 
+With a mouse, controls are 30 px high (the `compact` class on the editor), to leave more room for the level. More options opens at the side, under the grid controls, so the level stays in view; upright there is only room above the bar.
+
 If a language makes the bar too wide, the materials scroll sideways; the other buttons stay in view. On touch, buttons are at least 40 px and corner handles react within 22 px. When two handles are that close, the nearest wins. In Arabic the interface is mirrored and the level is not.
 
 ## Adding things
 
-- **Block:** drag from corner to corner, snapped to the grid. A click without a drag places one grid cell. A drag that ends flat adds nothing.
-- **Circle:** drag from the centre outwards. A click places a circle one grid cell wide, as today.
-- **With no grid,** a click uses 60, the default cell.
-- **Shape:** click corner after corner, with today's rules and preview. Clicking the first corner finishes. While drawing, the bar is replaced by Done, Remove last corner and Cancel. Enter, Backspace and Escape keep working as today. Changing tool finishes the shape if it is valid, and today's message appears if it is not.
+- **Shape:** drag from corner to corner for a rectangle, snapped to the grid; a drag that ends flat adds nothing. Or click corner after corner, with today's rules and preview. Clicking the first corner finishes. While drawing, the bar is replaced by Done, Remove last corner and Cancel. Enter, Backspace and Escape keep working as today. Changing tool finishes the shape if it is valid, and today's message appears if it is not. (There was first a separate Block tool; Julien rightly found it nearly the same as Shape.)
+- **Circle:** drag from the centre to a point on its edge, snapped to the grid, so a circle can go exactly through a grid point. A click places a circle one grid cell wide (60 without a grid), as today.
 - **Hoppi, Door, Text:** click to place. The editor then goes back to Select. A new Hoppi has infinite bombs, as today.
-- **Block, Shape and Circle stay active** so several can be drawn in a row. The newest is selected: dragging it or its handles changes it, dragging anywhere else draws the next. Escape returns to Select.
+- **Shape and Circle stay active** so several can be drawn in a row. The newest is selected: dragging it or its handles changes it, dragging anywhere else draws the next. Escape returns to Select.
 
 ## Changing things
 
@@ -77,12 +77,12 @@ The bar shows, from the start: what is selected, its main options, Fixed or Loos
 
 | Selected | In the bar | Under More options |
 | --- | --- | --- |
-| Block or shape | Material, Fixed or Loose | Add corners, layer |
+| Shape | Material, Add corners, Fixed or Loose | Layer |
 | Circle | Material, Fixed or Loose | Radius, layer |
-| Paint | Material | Colour, opacity, add corners, layer |
+| Paint | Material, Add corners | Colour, opacity, layer |
 | Hoppi | Ammo | Fixed or Loose, angle, layer with the camera tip |
 | Door | Leads to, Fixed or Loose | Opens to the right, angle, layer |
-| Text | The English text, which is what the level shows today | Other languages, size, align, colour, opacity, angle, layer |
+| Text | The language, and the text in it, starting with English | Size, align, colour, opacity, angle, layer |
 | Several things | How many; material if all are blocks, shapes, circles or paint; Fixed or Loose if all can be either | The button is hidden, except on phones, where it holds front and back |
 
 - **Material** applies to everything selected. Paint is not offered if a circle is among them. Turning a block into Paint makes it white and opaque. Turning Paint into a block makes it Fixed. The shape and layer stay.
@@ -91,8 +91,9 @@ The bar shows, from the start: what is selected, its main options, Fixed or Loos
 - **Duplicate** copies the selection one grid cell to the right and up (20 without a grid) and selects the copies. It does not use the clipboard. The copies go on top, in the same order.
 - **Front and back** move the selection together and keep its own order. Moving a Hoppi to the back can change which Hoppi holds the camera, so the camera tip stays.
 - **A selected corner** adds a "Delete corner" button to the bar. The Delete key keeps working.
-- **Add corners** starts drawing into the shape, like double-clicking it does today.
-- **Text:** the bar's field takes several lines. The level format requires English, and the game falls back to it, so a level maker who writes one language writes it there, as today.
+- **Add corners** starts drawing into the shape, like double-clicking it does today. A shape alone also has a small handle in the middle of each edge of at least 48 px: dragging it puts a corner there, and a mouse click on it draws into that edge.
+- **A circle's edge** has a handle: dragging it sets the radius, through the grid point under the pointer.
+- **Text:** the bar's field takes several lines, in the language picked beside it. Languages that have a text are marked and come first; typing adds one, emptying removes it (except English). The level format requires English, and the game falls back to it, so a level maker who writes one language writes it there, as today.
 - Every change is one undo step, also on several objects. Typing in a field or dragging a slider is one step, as today.
 
 ## Moving around and selecting
@@ -129,7 +130,7 @@ On one branch, released once, when all steps are done. Each step leaves a workin
 2. The selection bar and More options, replacing the side panel.
 3. Changing material, Duplicate, front and back, Whole level, and actions on several objects.
 4. Finger rules, Select several, and the drawing buttons.
-5. Drawing blocks and circles by dragging, and tools that stay active.
+5. Drawing rectangles and circles by dragging, and tools that stay active.
 6. How shapes and handles are drawn.
 7. Letter keys, the shortcuts list, and translations.
 

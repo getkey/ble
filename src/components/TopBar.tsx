@@ -21,16 +21,16 @@ const Bar = styled.div`
 	z-index: 2;
 	flex: none;
 	box-sizing: border-box;
-	min-height: 56px;
-	padding: 0 12px;
+	min-height: 40px;
+	padding: 0 8px;
 	display: flex;
 	align-items: center;
-	gap: 8px;
+	gap: 4px;
 	background: ${theme.panel};
 	border-bottom: 1px solid ${theme.raised};
 
 	&.phone {
-		min-height: 48px;
+		min-height: 46px;
 		padding: 0 6px;
 		gap: 2px;
 	}
@@ -38,10 +38,13 @@ const Bar = styled.div`
 
 const NameInput = styled.input`
 	${fieldCss}
-	flex: 0 1 220px;
+	flex: 0 1 200px;
 	min-width: 60px;
-	font-size: 16px; /* smaller, and iOS zooms the page in when it's tapped */
 	font-weight: 600;
+
+	.phone > & {
+		font-size: 16px; /* smaller, and iOS zooms the page in when it's tapped */
+	}
 `;
 
 const Hint = styled.div`

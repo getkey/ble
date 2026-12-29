@@ -13,35 +13,14 @@ import {
 } from '../store/levelSlice';
 import type { TextEntity } from '../store/types';
 import type { Align } from '../types/snapshot';
-import { Icon } from './icons';
 import NumberWithSlider from './NumberWithSlider';
-import { FieldRow, IconButton, TextButton, fieldCss } from './ui';
+import { FieldRow, fieldCss } from './ui';
 
 const ALIGN_OPTIONS: readonly Align[] = ['left', 'center', 'right', 'justify'];
 const ALL_LANGUAGE_CODES = languages.getAllCodes();
-/** offered first when adding a language: the game's main languages, in this order */
+/** offered first: the game's main languages, in this order */
 const SUGGESTED_LANGUAGE_CODES = ['es', 'fr', 'de', 'pt', 'ru', 'ar', 'zh'];
 
-const Copy = styled.div`
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-`;
-const CopyHeader = styled.div`
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-`;
-const TextArea = styled.textarea`
-	${fieldCss}
-	padding: 8px;
-	width: 100%;
-	resize: vertical;
-`;
-const AddLanguage = styled.div`
-	display: flex;
-	gap: 6px;
-`;
 const Select = styled.select`
 	${fieldCss}
 	min-width: 0;
@@ -60,57 +39,69 @@ const ALIGN_LABEL_KEYS: Record<Align, string> = {
 	justify: 'align_justify',
 };
 
-const BarTextArea = styled(TextArea)`
-	flex: 1 1 260px;
-	min-width: 120px;
-	min-height: 52px;
+const TextArea = styled.textarea`
+	${fieldCss}
+	flex: 1 1 240px;
+	min-width: 110px;
+	height: calc(3em + 8px);
+	padding: 3px 8px;
 	resize: none;
 `;
+const LanguageSelect = styled(Select)`
+	flex: none;
+	width: 11em;
+	max-width: 36%;
+`;
 
-/** The text the level shows: the English one (the level format requires it, and the game falls back to it) */
+/** The languages to choose from: English, then those the text has, those of the game, and the rest */
+function orderedLanguages(copy: TextEntity['params']['copy']): string[] {
+	const present = Object.keys(copy).filter((code) => copy[code] !== undefined);
+	return [...new Set(['en', ...present, ...SUGGESTED_LANGUAGE_CODES, ...ALL_LANGUAGE_CODES])];
+}
+
+/**
+ * The text in one language at a time. The level shows the English one (the level format requires it, and the game
+ * falls back to it); any other exists as long as something is written in it.
+ */
 export const TextField: FunctionComponent<Props> = ({ entityId, params }) => {
 	const { t } = useTranslation();
 	const dispatch = useEditorDispatch();
+	const [lang, setLang] = useState('en');
+	const undoGroup = useUndoGroupHandlers();
+	const { copy } = params;
+
+	const onChange = (ev: ChangeEvent<HTMLTextAreaElement>): void => {
+		const text = ev.target.value;
+		if (text === '' && lang !== 'en') dispatch(removeTextLang({ id: entityId, lang }));
+		else dispatch(setTextCopy({ id: entityId, lang, text }));
+	};
+	const languageName = (code: string): string => languages.getNativeName(code) || code;
+
 	return (
-		<BarTextArea
-			dir="auto"
-			rows={2}
-			wrap="off"
-			aria-label={t('entity_text')}
-			value={params.copy.en ?? ''}
-			onChange={(ev) => dispatch(setTextCopy({ id: entityId, lang: 'en', text: ev.target.value }))}
-			{...useUndoGroupHandlers()}
-		/>
+		<>
+			<LanguageSelect value={lang} onChange={(ev) => setLang(ev.target.value)} aria-label={t('language')} title={t('language')}>
+				{orderedLanguages(copy).map((code) => (
+					<option key={code} value={code}>{`${languageName(code)}${copy[code] === undefined ? '' : ' ✓'}`}</option>
+				))}
+			</LanguageSelect>
+			<TextArea
+				dir="auto"
+				rows={2}
+				wrap="off"
+				aria-label={`${t('entity_text')} (${languageName(lang)})`}
+				placeholder={copy.en}
+				value={copy[lang] ?? ''}
+				onChange={onChange}
+				{...undoGroup}
+			/>
+		</>
 	);
 };
 
-/** Its other languages, and how it looks */
+/** How the text looks */
 const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 	const { t } = useTranslation();
-	// the language to add: kept while it's still available, otherwise the next suggested one
-	const [pickedLanguage, setPickedLanguage] = useState<string | null>(null);
 	const dispatch = useEditorDispatch();
-
-	const onChangeText = (ev: ChangeEvent<HTMLTextAreaElement>, code: string): void => {
-		dispatch(setTextCopy({ id: entityId, lang: code, text: ev.target.value }));
-	};
-
-	const undoGroup = useUndoGroupHandlers();
-
-	const unusedLanguages = ALL_LANGUAGE_CODES.filter((code) => params.copy[code] === undefined);
-	const languageToAdd = pickedLanguage !== null && params.copy[pickedLanguage] === undefined
-		? pickedLanguage
-		: SUGGESTED_LANGUAGE_CODES.find((code) => params.copy[code] === undefined) ?? unusedLanguages[0];
-
-	const onAddLanguage = (): void => {
-		if (languageToAdd === undefined) return;
-		dispatch(setTextCopy({ id: entityId, lang: languageToAdd, text: '' }));
-		setPickedLanguage(null);
-	};
-
-	const onRemoveLanguage = (code: string): void => {
-		dispatch(removeTextLang({ id: entityId, lang: code }));
-	};
 
 	const onChangeAlign = (ev: ChangeEvent<HTMLSelectElement>): void => {
 		dispatch(setTextAlign({ id: entityId, align: ev.target.value as Align }));
@@ -122,49 +113,6 @@ const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 
 	return (
 		<Fragment>
-			{Object.entries(params.copy)
-				// English is in the selection bar
-				.filter(([code, copy]) => copy !== undefined && code !== 'en')
-				.map(([code, copy]) => (
-					<Copy key={code}>
-						<CopyHeader>
-							<label htmlFor={`text-param-${code}`}>{languages.getNativeName(code)}</label>
-							<IconButton
-								type="button"
-								danger
-								onClick={(): void => onRemoveLanguage(code)}
-								title={t('remove_language')}
-								aria-label={t('remove_language')}
-							>
-								<Icon name="delete" />
-							</IconButton>
-						</CopyHeader>
-						<TextArea
-							id={`text-param-${code}`}
-							dir="auto"
-							rows={2}
-							wrap="off"
-							value={copy}
-							onChange={(ev): void => onChangeText(ev, code)}
-							{...undoGroup}
-							minLength={1}
-						/>
-					</Copy>
-				))}
-			{unusedLanguages.length > 0 && (
-				<AddLanguage>
-					<Select
-						value={languageToAdd}
-						onChange={(ev): void => setPickedLanguage(ev.target.value)}
-						aria-label={t('add_language')}
-					>
-						{unusedLanguages.map((code) => (
-							<option key={code} value={code}>{languages.getNativeName(code)}</option>
-						))}
-					</Select>
-					<TextButton type="button" onClick={onAddLanguage}>{t('add_language')}</TextButton>
-				</AddLanguage>
-			)}
 			<FieldRow>
 				{t('param_align')}
 				<Select value={params.align} onChange={onChangeAlign}>

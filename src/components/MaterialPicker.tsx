@@ -33,18 +33,18 @@ const TwoColumns = styled(Panel)`
 	padding: 4px;
 `;
 const NamedItem = styled(Option)`
-	min-height: 40px;
-	padding: 0 12px 0 8px;
+	min-height: var(--ble-control);
+	padding: 0 10px 0 6px;
 	justify-content: flex-start;
-	gap: 8px;
+	gap: 6px;
 	white-space: nowrap;
 	${activeCss}
 
 	[dir=rtl] & {
-		padding: 0 8px 0 12px;
+		padding: 0 6px 0 10px;
 	}
 	&:has([value=paint]) {
-		margin-block-start: 8px;
+		margin-block-start: 6px;
 	}
 `;
 
@@ -57,7 +57,7 @@ const Line = styled.div`
 const StackedItem = styled(Option)`
 	flex: 1 0 auto;
 	min-width: 48px;
-	height: 52px;
+	height: 46px;
 	padding: 0 3px;
 	flex-direction: column;
 	gap: 1px;
@@ -78,8 +78,8 @@ const Icons = styled.div`
 `;
 const IconItem = styled(Option)`
 	flex: none;
-	width: 40px;
-	height: 44px;
+	width: var(--ble-control);
+	height: var(--ble-control);
 	${activeCss}
 
 	&:has([value=paint]) {

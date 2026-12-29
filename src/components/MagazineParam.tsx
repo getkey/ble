@@ -20,7 +20,6 @@ import AmmoIcon from './AmmoIcon';
 import Menu from './Menu';
 import { theme } from './ui';
 
-const TILE = 34;
 /** How far (px) the pointer must move on a tile before it drags instead of clicking */
 const DRAG_THRESHOLD = 4;
 const { accent, line } = theme;
@@ -65,8 +64,8 @@ const Slot = styled.div<{ dropOn: 'left' | 'right' | null; dragged: boolean }>`
 `;
 
 const Tile = styled.button<{ empty?: boolean }>`
-	width: ${TILE}px;
-	height: ${TILE}px;
+	width: var(--ble-control);
+	height: var(--ble-control);
 	padding: 0;
 	display: flex;
 	align-items: center;
@@ -81,10 +80,6 @@ const Tile = styled.button<{ empty?: boolean }>`
 	}
 	cursor: grab;
 
-	@media (pointer: coarse) {
-		width: 40px;
-		height: 40px;
-	}
 	touch-action: none;
 	/* a finger moving along the line scrolls it; lifting the tile up or down first drags it */
 	.sideways & {

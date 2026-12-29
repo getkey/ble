@@ -16,7 +16,6 @@ export const addTypeToBlock = {
 
 export const toolLabelKeys: Record<Tool, string> = {
 	[Tool.select]: 'mode_select',
-	[Tool.block]: 'tool_block',
 	[Tool.shape]: 'tool_shape',
 	[Tool.circle]: 'tool_circle',
 	[Tool.hoppi]: 'entity_hoppi',
@@ -26,7 +25,6 @@ export const toolLabelKeys: Record<Tool, string> = {
 
 export const hintKeys: Record<Tool, string> = {
 	[Tool.select]: 'hint_select',
-	[Tool.block]: 'hint_block',
 	[Tool.shape]: 'hint_shape',
 	[Tool.circle]: 'hint_circle',
 	[Tool.hoppi]: 'hint_hoppi',

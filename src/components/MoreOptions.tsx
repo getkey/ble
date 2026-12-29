@@ -4,8 +4,6 @@ import styled from '@emotion/styled';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
 import { useLayout } from '../hooks/useLayout';
-import { isPolygonEntity } from '../store/geometry';
-import { startAddingCorners } from '../store/index';
 import { reorderEntities } from '../store/levelSlice';
 import type { EditorEntity } from '../store/types';
 import AngleParam from './AngleParam';
@@ -24,12 +22,27 @@ const Drawer = styled(Panel)`
 	min-height: 0;
 	width: 320px;
 	max-width: 100%;
-	padding: 10px 14px;
+	padding: 6px 10px;
 	overflow-y: auto;
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 4px;
 	border-color: ${theme.accent};
+
+	/* at the side, where it leaves the middle of the level in view (upright there's only room above the bar) */
+	&.desktop, &.sideways {
+		position: absolute;
+		inset-inline-end: 0;
+		top: 0;
+		width: 250px;
+		max-height: calc(100% - var(--ble-control) - 20px);
+	}
+	&.desktop {
+		/* under the grid's controls */
+		top: calc(var(--ble-control) + 12px);
+		width: 230px;
+		max-height: calc(100% - 2 * var(--ble-control) - 40px);
+	}
 
 	& > * {
 		flex: none;
@@ -55,10 +68,7 @@ const MoreOptions: FunctionComponent<{ selected: EditorEntity[] }> = ({ selected
 	const ids = selected.map((e) => e.id);
 
 	return (
-		<Drawer role="group" aria-label={t('more_options')}>
-			{entity && isPolygonEntity(entity) && (
-				<TextButton type="button" onClick={() => dispatch(startAddingCorners(entity.id))}>{t('add_corners')}</TextButton>
-			)}
+		<Drawer className={layout} role="group" aria-label={t('more_options')}>
 			{entity?.kind === 'hoppi' && <StaticChoice ids={ids} isStatic={entity.params.isStatic} />}
 			{entity?.kind === 'text' && <TextParam entityId={entity.id} params={entity.params} />}
 			{entity?.kind === 'ball' && <RadiusParam entityId={entity.id} radius={entity.params.radius} />}

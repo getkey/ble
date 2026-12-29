@@ -14,7 +14,7 @@ const paths = {
 	several: 'M4 4h9v9H4zM12 18h8M16 14v8',
 	close: 'M6 6l12 12M18 6 6 18',
 	[Tool.select]: 'M6 3l12 9-6 1 3 7-3 1-3-7-3 4z',
-	[Tool.block]: 'M4 6h16v12H4z',
+	add_corners: 'M12 21H6L3 9l9-6 9 6-1 3M18 15v6M15 18h6',
 	[Tool.shape]: 'M5 19 3 8l9-5 9 8-6 8z',
 	[Tool.circle]: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18',
 	[Tool.hoppi]: 'M4 4h16v16H4zM10 9v4M14 9v4M12 16v.5',
@@ -27,7 +27,7 @@ export type IconName = keyof typeof paths | 'front' | 'back';
 /** Undo and redo point the way the text runs */
 const mirrored: ReadonlySet<IconName> = new Set(['undo', 'redo']);
 
-export const Icon: FunctionComponent<{ name: IconName; size?: number }> = ({ name, size = 22 }) => (
+export const Icon: FunctionComponent<{ name: IconName; size?: number }> = ({ name, size = 20 }) => (
 	<svg
 		viewBox="0 0 24 24"
 		width={size}
@@ -62,7 +62,7 @@ const materials: Record<Material, { color: string; glyph: string }> = {
 export const MaterialIcon: FunctionComponent<{ material: Material }> = ({ material }) => {
 	const { color, glyph } = materials[material];
 	return (
-		<svg viewBox="0 0 24 24" width="26" height="26" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+		<svg viewBox="0 0 24 24" width="24" height="24" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
 			<rect x="3" y="3" width="18" height="18" rx="2" fill={color} fillOpacity="0.3" stroke={color} strokeWidth="2" />
 			<path d={glyph} stroke="#ffffff" strokeWidth="1.6" />
 		</svg>

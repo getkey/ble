@@ -5,6 +5,7 @@ import { nanoid } from 'nanoid';
 import { editorI18n } from '../i18n';
 import { EditorMode } from '../types/editor';
 import type IPoint from '../types/point';
+import type { Tool } from '../types/tool';
 import { pointSegmentDistanceSquared } from '../utils/geom';
 import { editorToast } from '../utils/toast';
 import {
@@ -16,8 +17,10 @@ import {
 	restoreAbandonedDraft,
 	draftSetAnchor,
 	endDraft,
+	restoreMode,
 	setMode,
 	setSelection,
+	setTool,
 	startDraft,
 	type DraftSeed,
 	type DrawDraft,
@@ -123,14 +126,17 @@ export function startEditingPolygon(entityId: string, pos: IPoint) {
 
 /**
  * Ends the drawing: commits it if the closed shape is valid, drops it if it has fewer than 3 points, and
- * otherwise refuses (returns false, with a toast) unless `discard` is set. Then back to select mode.
+ * otherwise refuses (returns false, with a toast) unless `discard` is set. Then on to `nextTool`, or the tool stays.
  */
-export function finishDrawing(options?: { discard?: boolean; nextMode?: EditorMode }) {
+export function finishDrawing(options?: { discard?: boolean; nextTool?: Tool }) {
 	return (dispatch: EditorDispatch, getState: () => EditorRootState): boolean => {
 		const { draft } = getState().editor;
-		const nextMode = options?.nextMode ?? EditorMode.select;
+		const leave = (): void => {
+			if (options?.nextTool === undefined) dispatch(restoreMode());
+			else dispatch(setTool(options.nextTool));
+		};
 		if (!draft) {
-			dispatch(setMode(nextMode));
+			leave();
 			return true;
 		}
 		const closed = closedDrawing(draft.vertices);
@@ -153,8 +159,27 @@ export function finishDrawing(options?: { discard?: boolean; nextMode?: EditorMo
 			editorToast.error(editorI18n.t('toast_shape_invalid'), { autoClose: 4000 });
 			return false;
 		}
-		dispatch(setMode(nextMode));
+		leave();
 		return true;
+	};
+}
+
+/** Goes on drawing the polygon `entityId`, new points going after its selected corner, or else its last one. */
+export function startAddingCorners(entityId: string) {
+	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
+		const entity = selectLevel(getState()).entities.find((e) => e.id === entityId);
+		if (!entity || !isPolygonEntity(entity)) return;
+		const { vertexSelectionIds } = getState().editor;
+		dispatch(selectAndCleanEntities([entityId]));
+		dispatch(setMode(EditorMode.addVertex));
+		dispatch(startDraft(draftOrPending(null, entity, vertexSelectionIds)!));
+	};
+}
+
+/** Drops the drawing (a polygon being edited stays as it was); redo brings it back. */
+export function cancelDrawing() {
+	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
+		if (getState().editor.draft) dispatch(abandonDraft());
 	};
 }
 

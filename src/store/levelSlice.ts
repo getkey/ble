@@ -13,6 +13,7 @@ import { DEFAULT_LEVEL_NAME } from '../config';
 import { AmmoType } from '../types/entity';
 import type IPoint from '../types/point';
 import type { Align } from '../types/snapshot';
+import type { Material } from '../types/tool';
 import { clampTiming } from '../utils/level';
 import {
 	cleanPolygonInPlace,
@@ -196,10 +197,39 @@ export const levelSlice = createSlice({
 			if (!entity || !('angle' in entity.params)) return;
 			entity.params.angle = action.payload.angle;
 		}),
-		setEntityStatic: groupedUndoable((level, action: PayloadAction<{ id: string; isStatic: boolean }>) => {
-			const entity = findEntity(level, action.payload.id);
-			if (!entity || !('isStatic' in entity.params)) return;
-			entity.params.isStatic = action.payload.isStatic;
+		/** All the way to the front or back, keeping their own order */
+		reorderEntities: groupedUndoable((level, action: PayloadAction<{ ids: string[]; to: 'front' | 'back' }>) => {
+			const { ids, to } = action.payload;
+			const idSet = new Set(ids);
+			const moved = level.entities.filter((entity) => idSet.has(entity.id));
+			const others = level.entities.filter((entity) => !idSet.has(entity.id));
+			const next = to === 'front' ? [...others, ...moved] : [...moved, ...others];
+			// already there: no undo step
+			if (next.every((entity, i) => entity.id === level.entities[i]!.id)) return;
+			level.entities = next;
+		}),
+		setEntitiesStatic: groupedUndoable((level, action: PayloadAction<{ ids: string[]; isStatic: boolean }>) => {
+			const idSet = new Set(action.payload.ids);
+			for (const entity of level.entities) {
+				if (idSet.has(entity.id) && 'isStatic' in entity.params) entity.params.isStatic = action.payload.isStatic;
+			}
+		}),
+		/** Shapes only; circles can't be paint, so they keep their material then */
+		setEntitiesMaterial: groupedUndoable((level, action: PayloadAction<{ ids: string[]; material: Material }>) => {
+			const { ids, material } = action.payload;
+			const idSet = new Set(ids);
+			level.entities.forEach((entity, i) => {
+				if (!idSet.has(entity.id)) return;
+				if (entity.kind === 'block' && material === 'paint') {
+					const { vertices } = entity.params;
+					level.entities[i] = { id: entity.id, kind: 'paint', type: 'paint', params: { fillColor: 0xffffff, opacity: 1, vertices } };
+				} else if (entity.kind === 'paint' && material !== 'paint') {
+					const { vertices } = entity.params;
+					level.entities[i] = { id: entity.id, kind: 'block', type: material, params: { isStatic: true, vertices } };
+				} else if ((entity.kind === 'block' || entity.kind === 'ball') && material !== 'paint') {
+					entity.type = material;
+				}
+			});
 		}),
 		setEntityRadius: groupedUndoable((level, action: PayloadAction<{ id: string; radius: number }>) => {
 			const entity = findEntity(level, action.payload.id);
@@ -384,7 +414,9 @@ export const {
 	moveEntities,
 	reorderEntity,
 	setEntityAngle,
-	setEntityStatic,
+	reorderEntities,
+	setEntitiesStatic,
+	setEntitiesMaterial,
 	setEntityRadius,
 	setEntityFillColor,
 	setEntityOpacity,

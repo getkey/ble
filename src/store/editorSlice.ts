@@ -1,8 +1,9 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction, type UnknownAction } from '@reduxjs/toolkit';
 
 import { EditorMode } from '../types/editor';
-import { AddType } from '../types/entity';
+import { BlockType } from '../types/entity';
 import type IPoint from '../types/point';
+import { Tool, type Material } from '../types/tool';
 import { DEFAULT_VIEW_CENTER } from '../config';
 import { isOpenPathAcceptable, placeInDrawing } from './geometry';
 import type { PolygonEntity, RenderZone, SelectionBox, Vertex } from './types';
@@ -39,8 +40,15 @@ export type DraftSeed = Omit<DrawDraft, 'discardArmed' | 'undoStack' | 'redoStac
 export type EditorSliceState = {
 	position: IPoint;
 	scale: number;
+	/** what the canvas is doing right now: follows from the tool, a drawing in progress, and a pan */
 	mode: EditorMode;
-	addType: AddType;
+	tool: Tool;
+	/** what the next shape is made of (paint falls back to normal for circles: see materialFor) */
+	material: Material;
+	/** touch: taps add to the selection, a drag selects an area */
+	selectSeveral: boolean;
+	/** the block or circle being dragged out (world positions, not snapped) */
+	drawBox: SelectionBox | null;
 	panning: boolean;
 	gridCellSize: number;
 	fontLoaded: boolean;
@@ -66,7 +74,10 @@ export function createInitialEditorSliceState(gridCellSize = 60): EditorSliceSta
 		position: { ...DEFAULT_VIEW_CENTER },
 		scale: startScale(width, height),
 		mode: EditorMode.select,
-		addType: AddType.normalBlock,
+		tool: Tool.select,
+		material: BlockType.normal,
+		selectSeveral: false,
+		drawBox: null,
 		panning: false,
 		gridCellSize,
 		fontLoaded: false,
@@ -81,11 +92,16 @@ export function createInitialEditorSliceState(gridCellSize = 60): EditorSliceSta
 	};
 }
 
+/** The mode of the tool itself, when neither drawing nor panning */
+function toolMode(tool: Tool): EditorMode {
+	return tool === Tool.select ? EditorMode.select : EditorMode.addBlock;
+}
+
 /** The level changed under the drawing (load, clear, the polygon removed): abandon it. */
 function dropDraft(state: EditorSliceState): void {
 	if (state.draft === null) return;
 	state.draft = null;
-	if (state.mode === EditorMode.addVertex) state.mode = EditorMode.select;
+	if (state.mode === EditorMode.addVertex) state.mode = toolMode(state.tool);
 }
 
 export const editorSlice = createSlice({
@@ -128,6 +144,28 @@ export const editorSlice = createSlice({
 				state.drawCursor = null;
 			}
 		},
+		/** Picks a tool; a drawing in progress is dropped (pickTool finishes it first) */
+		setTool(state, action: PayloadAction<Tool>) {
+			state.tool = action.payload;
+			state.mode = toolMode(action.payload);
+			state.draft = null;
+			state.drawBox = null;
+			state.drawCursor = null;
+			state.selectSeveral = false;
+		},
+		/** After a pan: back to the drawing, or to the tool (which may have changed meanwhile) */
+		restoreMode(state) {
+			state.mode = state.draft ? EditorMode.addVertex : toolMode(state.tool);
+		},
+		setMaterial(state, action: PayloadAction<Material>) {
+			state.material = action.payload;
+		},
+		setSelectSeveral(state, action: PayloadAction<boolean>) {
+			state.selectSeveral = action.payload;
+		},
+		setDrawBox(state, action: PayloadAction<SelectionBox | null>) {
+			state.drawBox = action.payload;
+		},
 		startDraft(state, action: PayloadAction<DraftSeed>) {
 			state.draft = { ...action.payload, discardArmed: false, undoStack: [], redoStack: [] };
 			state.abandonedDraft = null;
@@ -136,7 +174,7 @@ export const editorSlice = createSlice({
 		abandonDraft(state) {
 			state.abandonedDraft = state.draft;
 			state.draft = null;
-			if (state.mode === EditorMode.addVertex) state.mode = EditorMode.select;
+			if (state.mode === EditorMode.addVertex) state.mode = toolMode(state.tool);
 		},
 		restoreAbandonedDraft(state) {
 			if (!state.abandonedDraft) return;
@@ -216,9 +254,6 @@ export const editorSlice = createSlice({
 			const next = action.payload;
 			if (prev === next || (prev && next && prev.x === next.x && prev.y === next.y)) return;
 			state.drawCursor = next === null ? null : { x: next.x, y: next.y };
-		},
-		setAddType(state, action: PayloadAction<AddType>) {
-			state.addType = action.payload;
 		},
 		setPanning(state, action: PayloadAction<boolean>) {
 			state.panning = action.payload;
@@ -336,7 +371,11 @@ export const {
 	abandonDraft,
 	restoreAbandonedDraft,
 	armDiscard,
-	setAddType,
+	setTool,
+	restoreMode,
+	setMaterial,
+	setSelectSeveral,
+	setDrawBox,
 	setPanning,
 	setGridCellSize,
 	setFontLoaded,
@@ -382,6 +421,14 @@ export function screenToWorld(editor: Pick<EditorSliceState, 'position' | 'scale
 	};
 }
 
+export function worldToScreen(editor: Pick<EditorSliceState, 'position' | 'scale' | 'renderZone'>, worldPos: IPoint): IPoint {
+	const cameraPos = getCameraPos(editor.renderZone);
+	return {
+		x: cameraPos.x + (worldPos.x - editor.position.x) * editor.scale,
+		y: cameraPos.y + (worldPos.y - editor.position.y) * editor.scale,
+	};
+}
+
 export function getGlobalCursor(mode: EditorMode, panning: boolean, placementBlocked = false): string {
 	switch (mode) {
 		case EditorMode.pan:
@@ -394,4 +441,10 @@ export function getGlobalCursor(mode: EditorMode, panning: boolean, placementBlo
 	}
 }
 
-export default editorSlice.reducer;
+/** "Select several" adds to a selection: it ends when nothing is selected any more, however that came about */
+function editorReducer(state: EditorSliceState | undefined, action: UnknownAction): EditorSliceState {
+	const next = editorSlice.reducer(state, action);
+	return next.selectSeveral && next.selectionIds.length === 0 ? { ...next, selectSeveral: false } : next;
+}
+
+export default editorReducer;

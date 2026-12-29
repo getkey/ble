@@ -7,11 +7,12 @@ import sampleLevel from '../sampleLevel.json';
 import { nanoid } from 'nanoid';
 
 import { AddType, AmmoType, BlockType } from '../types/entity';
+import { Tool } from '../types/tool';
 import { initLevelWasmSync, MAX_TIMING, validateLevel } from '../utils/level';
 import { deserializePrefab, initPrefabWasmSync, serializePrefab } from '../utils/serialization';
 import { deserializeLevel, serializeEntity, serializeLevel } from '../utils/snapshot';
 import {
-	setAddType,
+	setTool,
 	setMode,
 	setPosition,
 	setSelection,
@@ -46,7 +47,7 @@ import {
 	removeLastDrawnVertex,
 	removeVerticesChecked,
 	startEditingPolygon,
-	selectAvailableModes,
+	selectDrawTarget,
 	selectCanRedo,
 	selectCanUndo,
 	selectLevel,
@@ -113,7 +114,7 @@ function square(origin: { x: number; y: number }, size: number): BlockEntity {
 /** Starts drawing a normal block at `start` in an empty level, like clicking with the add tool. */
 function startDrawing(start: { x: number; y: number }, persist = false): { store: Store; draftId: string } {
 	const store = createEditorStore({ persist, initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
-	store.dispatch(setAddType(AddType.normalBlock));
+	store.dispatch(setTool(Tool.shape));
 	store.dispatch(createEntityAt(start));
 	return { store, draftId: store.getState().editor.draft!.entityId };
 }
@@ -251,21 +252,20 @@ describe('Selection pruning & entity/vertex operations', () => {
 		const block = square({ x: 0, y: 0 }, 120);
 		store.dispatch(addEntities([block]));
 		store.dispatch(setVertexSelection({ entityIds: [block.id], vertexIds: [block.params.vertices[0]!.id] }));
-		expect(selectAvailableModes(store.getState())).toContain(EditorMode.addVertex);
+		expect(selectDrawTarget(store.getState())?.id).toBe(block.id);
 		expect(store.getState().editor.vertexSelectionIds).toHaveLength(1);
 
 		// Undo removes the block -> middleware prunes both selection lists
 		store.dispatch(undo());
 		expect(store.getState().editor.selectionIds).toEqual([]);
 		expect(store.getState().editor.vertexSelectionIds).toEqual([]);
-		expect(selectAvailableModes(store.getState())).not.toContain(EditorMode.addVertex);
+		expect(selectDrawTarget(store.getState())).toBeUndefined();
 
 		// creating a polygon starts a drawing (outside the level) in addVertex mode
-		store.dispatch(setAddType(AddType.normalBlock));
+		store.dispatch(setTool(Tool.shape));
 		store.dispatch(createEntityAt({ x: 0, y: 0 }));
 		expect(store.getState().editor.mode).toBe(EditorMode.addVertex);
 		expect(store.getState().editor.draft?.vertices).toHaveLength(1);
-		expect(selectAvailableModes(store.getState())).toContain(EditorMode.addVertex);
 		expect(selectLevel(store.getState()).entities.filter((e) => e.id === block.id)).toEqual([]);
 	});
 
@@ -444,7 +444,7 @@ describe('Drawing polygons', () => {
 		expect(selectLevel(store.getState()).entities).toEqual([]);
 		expect(draftVertices(store)).toEqual([{ x: 0, y: 0 }, ...u]);
 		store.dispatch(placeVertexAt({ x: 0, y: 0 })); // click the first point: finish
-		expect(store.getState().editor.mode).toBe(EditorMode.select);
+		expect(store.getState().editor.mode).toBe(EditorMode.addBlock); // the Shape tool stays
 		expect(store.getState().editor.draft).toBeNull();
 		expect(blockVertices(store, draftId)).toEqual([{ x: 0, y: 0 }, ...u]);
 		expect(store.getState().editor.selectionIds).toEqual([draftId]);
@@ -479,7 +479,7 @@ describe('Drawing polygons', () => {
 		draw(store, [{ x: 120, y: 0 }]);
 		expect(store.dispatch(finishDrawing())).toBe(true);
 		expect(selectLevel(store.getState()).entities).toEqual([]);
-		expect(store.getState().editor.mode).toBe(EditorMode.select);
+		expect(store.getState().editor.mode).toBe(EditorMode.addBlock); // the Shape tool stays
 	});
 
 	test('Backspace / undo while drawing remove the last point and step the anchor back', () => {
@@ -495,7 +495,7 @@ describe('Drawing polygons', () => {
 		store.dispatch(removeLastDrawnVertex());
 		store.dispatch(removeLastDrawnVertex());
 		expect(store.getState().editor.draft).toBeNull();
-		expect(store.getState().editor.mode).toBe(EditorMode.select);
+		expect(store.getState().editor.mode).toBe(EditorMode.addBlock); // the Shape tool stays
 	});
 });
 
@@ -530,7 +530,7 @@ describe('Redo while drawing', () => {
 		store.dispatch(editorUndo());
 		store.dispatch(editorUndo());
 		expect(store.getState().editor.draft).toBeNull();
-		expect(store.getState().editor.mode).toBe(EditorMode.select);
+		expect(store.getState().editor.mode).toBe(EditorMode.addBlock); // the Shape tool stays
 		store.dispatch(editorRedo());
 		expect(store.getState().editor.mode).toBe(EditorMode.addVertex);
 		expect(draftVertices(store)).toEqual([{ x: 0, y: 0 }]);
@@ -756,7 +756,7 @@ describe('Polygons always stay valid', () => {
 			} else {
 				const polygons = selectLevel(store.getState()).entities.filter(isPolygonEntity);
 				if (roll < 0.3 || polygons.length === 0) {
-					store.dispatch(setAddType(AddType.normalBlock));
+					store.dispatch(setTool(Tool.shape));
 					store.dispatch(createEntityAt(gridPoint()));
 				} else {
 					const entity = polygons[Math.floor(random() * polygons.length)]!;

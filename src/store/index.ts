@@ -193,3 +193,4 @@ export * from './selectors';
 export * from './actions';
 export * from './drawing';
 export * from './clipboard';
+export * from './shapes';

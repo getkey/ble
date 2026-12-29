@@ -11,30 +11,48 @@ import type { EditorDispatch, EditorRootState } from './index';
 import { selectSelectedEntities } from './selectors';
 import { selectAndCleanEntities } from './actions';
 
+/** Resolves to whether the browser let us put the selection in the clipboard */
 export function copySelection() {
-	return (_dispatch: EditorDispatch, getState: () => EditorRootState) => {
+	return async (_dispatch: EditorDispatch, getState: () => EditorRootState): Promise<boolean> => {
 		const selected = selectSelectedEntities(getState());
-		if (selected.length === 0) return;
-		const processed = selected.map(serializeEntity);
-		void serializePrefab(processed).then((prefab) => {
-			editorToast.success(editorI18n.t('toast_copied'), { autoClose: 1000 });
-			void navigator.clipboard.writeText(prefab);
-		});
+		if (selected.length === 0) return false;
+		try {
+			await navigator.clipboard.writeText(await serializePrefab(selected.map(serializeEntity)));
+		} catch (err) {
+			console.error('Couldn\'t copy', err);
+			editorToast.error(editorI18n.t('toast_clipboard_refused'), { autoClose: 4000 });
+			return false;
+		}
+		editorToast.success(editorI18n.t('toast_copied'), { autoClose: 1000 });
+		return true;
 	};
 }
 
+/** Removes what was selected, but only once it's safely in the clipboard */
 export function cutSelection() {
-	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
-		const selected = selectSelectedEntities(getState());
-		if (selected.length === 0) return;
-		dispatch(copySelection());
-		dispatch(removeEntities(selected.map((e) => e.id)));
+	return async (dispatch: EditorDispatch, getState: () => EditorRootState): Promise<void> => {
+		const ids = selectSelectedEntities(getState()).map((e) => e.id);
+		if (await dispatch(copySelection())) dispatch(removeEntities(ids));
+	};
+}
+
+/** Paste without the keyboard: the browser may ask, or refuse */
+export function pasteFromSystem() {
+	return async (dispatch: EditorDispatch): Promise<void> => {
+		let content: string;
+		try {
+			content = await navigator.clipboard.readText();
+		} catch (err) {
+			console.error('Couldn\'t read the clipboard', err);
+			editorToast.error(editorI18n.t('toast_clipboard_refused'), { autoClose: 4000 });
+			return;
+		}
+		await dispatch(pasteFromClipboard(content));
 	};
 }
 
 export function pasteFromClipboard(clipboardContent: string) {
-	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
-		void deserializePrefab(clipboardContent.trim())
+	return (dispatch: EditorDispatch, getState: () => EditorRootState): Promise<void> => deserializePrefab(clipboardContent.trim())
 			.then((prefab) => {
 				const { editor } = getState();
 				const entities = prefab.map((entity) => deserializeEntity(entity as unknown as Record<string, unknown>));
@@ -52,5 +70,4 @@ export function pasteFromClipboard(clipboardContent: string) {
 			.catch((err) => {
 				console.error('Couldn\'t paste prefab.', err);
 			});
-	};
 }

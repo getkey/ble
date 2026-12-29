@@ -3,9 +3,10 @@
 import { editorI18n } from '../i18n';
 import { EditorMode } from '../types/editor';
 import type IPoint from '../types/point';
+import { Tool, addTypeFor } from '../types/tool';
 import { editorToast } from '../utils/toast';
 import { parseLevel } from '../utils/snapshot';
-import { setMode, setPosition, setSelection, startDraft } from './editorSlice';
+import { setMode, setPosition, setSelection, setTool, startDraft } from './editorSlice';
 import { createDefaultEntity, isPolygonEntity, viewCenterFor } from './geometry';
 import { addEntities, cleanEntities, loadLevel, removeVertices } from './levelSlice';
 import type { LevelState } from './types';
@@ -27,10 +28,11 @@ export function loadLevelAndCenter(rawLevel: Record<string, unknown>) {
 	};
 }
 
+/** A click with the Shape tool starts a drawing; with Hoppi, Door or Text it adds one and goes back to Select. */
 export function createEntityAt(pos: IPoint) {
 	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
 		const { editor } = getState();
-		const entity = createDefaultEntity(editor.addType, pos, editor.gridCellSize);
+		const entity = createDefaultEntity(addTypeFor(editor.tool, editor.material), pos, editor.gridCellSize);
 		if (isPolygonEntity(entity)) {
 			// polygons are drawn outside the level and only added once valid (finishDrawing)
 			dispatch(selectAndCleanEntities([]));
@@ -45,6 +47,7 @@ export function createEntityAt(pos: IPoint) {
 		}
 		dispatch(addEntities([entity]));
 		dispatch(selectAndCleanEntities([entity.id]));
+		dispatch(setTool(Tool.select));
 	};
 }
 

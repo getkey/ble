@@ -17,6 +17,8 @@ const Circle: FunctionComponent<Props> = ({ fill, radius, x, y, onPointerDown })
 	const cursor = useEntityCursor();
 	const draw = useCallback((g: Graphics) => {
 		g.clear();
+		// Pixi would draw it on its own because of its many points, and thousands of draws take long on every frame
+		g.context.batchMode = 'batch';
 		drawMaterial(g.circle(0, 0, radius), fill);
 	}, [fill, radius]);
 

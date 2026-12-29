@@ -12,6 +12,10 @@ export const materialColors = {
 	bouncy: 0xff9900, // orange
 } as const;
 
+/** The handles to move corners by, in screen pixels */
+export const cornerRadius = 7;
+export const cornerColor = 0x0000ff;
+
 const looks = new Map<number, { fill: number; line: number }>();
 
 /** Fills and outlines the last path as the game does: dark inside, bright around. The grid shows through a little. */

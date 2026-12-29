@@ -3,6 +3,7 @@ import type { FederatedPointerEvent } from 'pixi.js';
 
 import { useEditorSelector } from '../hooks/useEditorStore';
 import type IPoint from '../types/point';
+import { cornerColor, cornerRadius } from './look';
 import Point from './Point';
 import Polygon from './Polygon';
 import './pixiExtend';
@@ -50,10 +51,10 @@ const ModifiablePolygon: FunctionComponent<Props> = ({
 			{showCorners && points.map(({ point, isSelected, id }) => (
 				<Point
 					key={id}
-					fill={0x0000ff}
+					fill={cornerColor}
 					stroke={0xffffff}
 					position={point}
-					radius={7}
+					radius={cornerRadius}
 					strokeWidth={1}
 					scale={1 / scale}
 					onPointerDown={(ev) => onVertexPointerDown(ev, id)}

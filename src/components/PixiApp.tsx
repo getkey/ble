@@ -3,20 +3,20 @@ import type { FederatedPointerEvent } from 'pixi.js';
 
 import { useCanvasPointerHandlers } from '../hooks/useEditorInteractions';
 import { useEditorSelector } from '../hooks/useEditorStore';
-import { entityAsAabb, isPolygonValidAfterMerge } from '../store/geometry';
+import { isPolygonValidAfterMerge } from '../store/geometry';
 import type { DrawDraft } from '../store/editorSlice';
 import { selectLevel } from '../store/index';
 import type { EditorEntity } from '../store/types';
-import { Tool } from '../types/tool';
 import Circle from './Circle';
 import Door from './Door';
 import DrawPreview, { DrawBoxPreview } from './DrawPreview';
 import Hoppi from './Hoppi';
 import Level from './Level';
 import ModifiablePolygon from './ModifiablePolygon';
+import OtherCorners from './OtherCorners';
 import ProgressiveText from './ProgressiveText';
-import SelectionAabb from './SelectionAabb';
 import SelectionBox from './SelectionBox';
+import SelectionOutlines from './SelectionOutlines';
 import { materialColors } from './look';
 import './pixiExtend';
 
@@ -157,9 +157,6 @@ const PixiApp: FunctionComponent = () => {
 	const selectionBox = useEditorSelector((state) => state.editor.selectionBox);
 	const draft = useEditorSelector((state) => state.editor.draft);
 
-	// drawing corner by corner can take the corners of other shapes
-	const allCorners = useEditorSelector((state) => state.editor.tool === Tool.shape || state.editor.draft !== null);
-
 	const { onEntityPointerDown, onVertexPointerDown, onBackgroundPointerDown } = useCanvasPointerHandlers();
 
 	const selectionSet = useMemo(() => new Set(selectionIds), [selectionIds]);
@@ -167,29 +164,19 @@ const PixiApp: FunctionComponent = () => {
 
 	return (
 		<Level onBackgroundPointerDown={onBackgroundPointerDown}>
-			{entities.map((entity) => {
-				if (!selectionSet.has(entity.id)) return null;
-				const aabb = entityAsAabb(entity);
-				return (
-					<SelectionAabb
-						key={`aabb-${entity.id}`}
-						aabb={aabb}
-						x={aabb.pos.x + aabb.w / 2}
-						y={aabb.pos.y + aabb.h / 2}
-					/>
-				);
-			})}
+			<SelectionOutlines />
 			{entities.map((entity) => (
 				<EntityView
 					key={entity.id}
 					entity={entity}
 					hidden={entity.id === draft?.entityId}
-					showCorners={allCorners || selectionSet.has(entity.id)}
+					showCorners={selectionSet.has(entity.id)}
 					vertexSelectionSet={vertexSelectionSet}
 					onEntityPointerDown={onEntityPointerDown}
 					onVertexPointerDown={onVertexPointerDown}
 				/>
 			))}
+			<OtherCorners />
 			{draft && <DraftPolygon draft={draft} entities={entities} vertexSelectionSet={vertexSelectionSet} onVertexPointerDown={onVertexPointerDown} onEntityPointerDown={onEntityPointerDown} />}
 			<DrawBoxPreview />
 			<DrawPreview />

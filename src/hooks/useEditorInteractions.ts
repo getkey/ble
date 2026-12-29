@@ -72,6 +72,7 @@ import type IPoint from '../types/point';
 import { Tool, toolHasMaterial } from '../types/tool';
 import { isAdditive, isShortcut } from '../utils/event';
 import { snapBoxToGrid, snapToGrid } from '../utils/geom';
+import { cornerRadius } from '../components/look';
 import { cancelDrag, isDragging, startDrag } from './dragTracker';
 import { cornersOf, nearestCorner, reachInside, toolForKey, type Corner } from './touch';
 import { useEditorStore } from './useEditorStore';
@@ -168,18 +169,20 @@ function cornerUnderFinger(editor: EditorSliceState, shapes: ReturnType<typeof c
 }
 
 /**
- * Where a corner or object lands when placed at the pointer: on the grid, except that a finger near an existing corner
- * means that corner (a mouse has to be on it, see pressWithDrawingTool).
+ * Where a corner or object lands when placed at the pointer: on the grid, except that with the Shape tool, an existing
+ * corner under a mouse or near a finger means exactly that corner, also when it's off the grid.
  */
 function placementPoint(store: EditorStore, ev: ScreenPoint & { pointerType: string }): IPoint {
 	const state = store.getState();
 	const { editor } = state;
 	const point = toWorld(editor, ev);
-	if (ev.pointerType === 'touch' && (editor.tool === Tool.shape || editor.draft)) {
+	if (editor.tool === Tool.shape || editor.draft) {
 		const { draft } = editor;
 		const shapes = cornersOf(selectLevel(state).entities.filter((entity) => entity.id !== draft?.entityId));
 		if (draft) shapes.push({ entityId: draft.entityId, vertices: draft.vertices });
-		const corner = cornerUnderFinger(editor, shapes, point);
+		const corner = ev.pointerType === 'touch'
+			? cornerUnderFinger(editor, shapes, point)
+			: nearestCorner(shapes, point, cornerRadius / editor.scale);
 		if (corner) return { x: corner.vertex.x, y: corner.vertex.y };
 	}
 	return snapToGrid(point, editor.gridCellSize);
@@ -693,9 +696,7 @@ function pressWithDrawingTool(store: EditorStore, press: Press, pressed: Hit | n
 	}
 	const drawsShape = tool === Tool.block || tool === Tool.circle;
 
-	// where a click puts a corner: exactly on the corner it's on, also one that's off the grid
-	const corner = hit?.vertexId === undefined ? undefined : cornerPosition(store, hit.entityId, hit.vertexId);
-	const clickPlaces = (ev: PointerEvent): void => place(store, corner ?? placementPoint(store, ev));
+	const clickPlaces = (): void => place(store, placementPoint(store, press));
 
 	// the object just drawn is selected: dragging it (or its corners) changes it, without going back to Select
 	if (mode === EditorMode.addBlock && hit && toolHasMaterial(tool) && selectionIds.includes(hit.entityId)) {
@@ -707,8 +708,8 @@ function pressWithDrawingTool(store: EditorStore, press: Press, pressed: Hit | n
 				if (vertexId !== undefined) selectCorner(store, entityId, vertexId);
 				drag.onDragStart?.();
 			},
-			onClick: (ev) => {
-				if (!drawsShape) clickPlaces(ev);
+			onClick: () => {
+				if (!drawsShape) clickPlaces();
 				else if (vertexId !== undefined) selectCorner(store, entityId, vertexId);
 				else clearCorners(store);
 			},
@@ -724,16 +725,7 @@ function pressWithDrawingTool(store: EditorStore, press: Press, pressed: Hit | n
 		followPress(store, press, { onClick: clickPlaces, onDragEnd: (ev) => ev && place(store, placementPoint(store, ev)) });
 		return;
 	}
-	place(store, corner ?? placementPoint(store, press));
-}
-
-function cornerPosition(store: EditorStore, entityId: string, vertexId: string): IPoint | undefined {
-	const state = store.getState();
-	const { draft } = state.editor;
-	const entity = selectLevel(state).entities.find((e) => e.id === entityId);
-	const vertex = draft?.vertices.find((v) => v.id === vertexId)
-		?? (entity && isPolygonEntity(entity) ? entity.params.vertices.find((v) => v.id === vertexId) : undefined);
-	return vertex && { x: vertex.x, y: vertex.y };
+	clickPlaces();
 }
 
 /** Select, with a mouse or pen: a press selects at once, and drags what it selected */

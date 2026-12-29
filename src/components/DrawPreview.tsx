@@ -7,13 +7,12 @@ import { usePlacementPreview } from '../hooks/usePlacementPreview';
 import { blockCorners, circleFrom } from '../store/index';
 import { EditorMode } from '../types/editor';
 import { Tool, materialFor } from '../types/tool';
-import { drawMaterial, materialColors } from './look';
+import { cornerRadius as pointRadius, drawMaterial, materialColors } from './look';
 import './pixiExtend';
 
 const ghostColor = 0x0000ff;
 const blockedColor = 0xff3333;
 const closeColor = 0x33dd66;
-const pointRadius = 7; // same as ModifiablePolygon's vertices, in screen pixels
 const ringRadius = 12;
 
 /**

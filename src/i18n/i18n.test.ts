@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { getI18n } from 'react-i18next';
 import { describe, expect, it } from 'vitest';
 
-import { addTypeLabelKeys, ammoLabelKeys } from '../aliases';
+import { ammoLabelKeys, hintKeys, materialLabelKeys, toolLabelKeys } from '../aliases';
 import { isRtlLanguage, matchLanguage, resolveLanguage, SUPPORTED_LANGUAGES } from './detect';
 import { editorI18n, resources } from './index';
 
@@ -84,12 +84,10 @@ describe('editor i18n locale bundles', () => {
 		const srcRoot = join(import.meta.dirname, '..');
 		const files = collectSourceFiles(srcRoot);
 		const usedKeys = new Set<string>([
-			...Object.values(addTypeLabelKeys),
+			...Object.values(toolLabelKeys),
+			...Object.values(materialLabelKeys),
+			...Object.values(hintKeys),
 			...Object.values(ammoLabelKeys),
-			'mode_select',
-			'mode_pan',
-			'mode_addBlock',
-			'mode_addVertex',
 			'align_left',
 			'align_center',
 			'align_right',

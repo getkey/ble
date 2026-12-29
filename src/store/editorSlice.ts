@@ -170,6 +170,10 @@ export const editorSlice = createSlice({
 			state.draft = { ...action.payload, discardArmed: false, undoStack: [], redoStack: [] };
 			state.abandonedDraft = null;
 		},
+		/** Changes what the new polygon being drawn will be */
+		setDraftEntity(state, action: PayloadAction<PolygonEntity>) {
+			if (state.draft?.entity) state.draft.entity = action.payload;
+		},
 		/** Undo emptied a new drawing: end it, but keep it for redo. */
 		abandonDraft(state) {
 			state.abandonedDraft = state.draft;
@@ -362,6 +366,7 @@ export const {
 	setMode,
 	setDrawCursor,
 	startDraft,
+	setDraftEntity,
 	endDraft,
 	forgetAbandonedDraft,
 	draftPlace,

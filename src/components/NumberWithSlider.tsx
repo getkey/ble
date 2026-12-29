@@ -1,19 +1,26 @@
 import React, { type ChangeEvent, type FunctionComponent } from 'react';
 import styled from '@emotion/styled';
-import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { useUndoGroupHandlers } from '../hooks/useUndoGroupHandlers';
 import InfiniteRange from './InfiniteRange';
 import NumberInput from './NumberInput';
+import { FieldRow, fieldCss } from './ui';
 
 const Container = styled.div`
 	display: flex;
 	flex-direction: column;
+
+	input[type=range] {
+		width: 100%;
+		height: 28px;
+		margin: 0;
+	}
+`;
+const Field = styled(NumberInput)`
+	${fieldCss}
 `;
 
 type Props = {
-	icon: IconDefinition;
 	label: string;
 	value: number;
 	onChange: (value: number) => void;
@@ -26,17 +33,14 @@ type Props = {
 };
 
 /** A labelled number field and a slider for the same value; changes made while either has the focus are one undo step */
-const NumberWithSlider: FunctionComponent<Props> = ({ icon, label, value, onChange, min, max, step, inputWidth = 6 }) => {
+const NumberWithSlider: FunctionComponent<Props> = ({ label, value, onChange, min, max, step, inputWidth = 9 }) => {
 	const undoGroup = useUndoGroupHandlers();
 
 	return (
 		<Container>
-			<label>
-				<FontAwesomeIcon icon={icon} />
-				&#32;
+			<FieldRow>
 				{label}
-				&#32;
-				<NumberInput
+				<Field
 					style={{ width: `${inputWidth}ex` }}
 					value={value}
 					min={min}
@@ -45,7 +49,7 @@ const NumberWithSlider: FunctionComponent<Props> = ({ icon, label, value, onChan
 					onChange={onChange}
 					{...undoGroup}
 				/>
-			</label>
+			</FieldRow>
 			{max === undefined
 				? <InfiniteRange value={value} min={min} step={step} onChange={onChange} {...undoGroup} />
 				: (

@@ -6,30 +6,41 @@ import { Provider } from 'react-redux';
 import { render } from '@testing-library/react';
 
 import { EditorReduxContext } from '../hooks/useEditorStore';
+import { EditorHostContext, type EditorHostCallbacks } from '../hooks/useHost';
+import { LayoutContext, type LayoutKind } from '../hooks/useLayout';
 import { editorI18n } from '../i18n';
 import { createEditorStore, type EditorStore } from '../store';
+import type { EditorEntity } from '../store/types';
 import { initLevelWasmSync } from '../utils/level';
 
 let wasmReady = false;
 
 /** Renders `ui` inside the editor's providers (English, a fresh non-persisting store with the sample level) */
-export function renderInEditor(ui: ReactElement, store: EditorStore = createTestStore()) {
+export function renderInEditor(
+	ui: ReactElement,
+	store: EditorStore = createTestStore(),
+	{ layout = 'desktop', host = {} }: { layout?: LayoutKind; host?: EditorHostCallbacks } = {},
+) {
 	// as a wrapper, so that rerender keeps the providers
 	const wrapper = ({ children }: { children: ReactNode }) => (
 		<I18nextProvider i18n={editorI18n}>
 			<Provider context={EditorReduxContext} store={store}>
-				{children}
+				<EditorHostContext.Provider value={host}>
+					<LayoutContext.Provider value={{ layout, touch: layout !== 'desktop' }}>
+						{children}
+					</LayoutContext.Provider>
+				</EditorHostContext.Provider>
 			</Provider>
 		</I18nextProvider>
 	);
 	return { ...render(ui, { wrapper }), store };
 }
 
-export function createTestStore(): EditorStore {
+export function createTestStore(entities?: EditorEntity[]): EditorStore {
 	if (!wasmReady) {
 		initLevelWasmSync(readFileSync(resolve(__dirname, '../generated/level/level_bg.wasm')));
 		wasmReady = true;
 	}
 	void editorI18n.changeLanguage('en');
-	return createEditorStore({ persist: false });
+	return createEditorStore({ persist: false, initialLevel: entities && { name: 'test', timings: [0, 0], entities } });
 }

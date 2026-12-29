@@ -1,6 +1,5 @@
 import React, { type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { faDroplet } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
 import { setEntityOpacity } from '../store/levelSlice';
@@ -17,7 +16,6 @@ const OpacityParam: FunctionComponent<Props> = ({ entityId, opacity }) => {
 
 	return (
 		<NumberWithSlider
-			icon={faDroplet}
 			label={t('param_opacity')}
 			value={opacity}
 			min={0}

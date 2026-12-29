@@ -1,7 +1,6 @@
 import React, { type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DEG_TO_RAD, RAD_TO_DEG } from 'pixi.js';
-import { faRulerCombined } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
 import { setEntityAngle } from '../store/levelSlice';
@@ -18,7 +17,6 @@ const AngleParam: FunctionComponent<Props> = ({ entityId, angle }) => {
 
 	return (
 		<NumberWithSlider
-			icon={faRulerCombined}
 			label={t('param_angle')}
 			// remove floating point inaccuracies (30° is stored as 29.999…°: flooring showed 29)
 			value={Math.round(angle * RAD_TO_DEG)}

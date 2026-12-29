@@ -1,6 +1,5 @@
 import React, { type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { faCircle } from '@fortawesome/free-regular-svg-icons';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
 import { setEntityRadius } from '../store/levelSlice';
@@ -17,12 +16,11 @@ const RadiusParam: FunctionComponent<Props> = ({ entityId, radius }) => {
 
 	return (
 		<NumberWithSlider
-			icon={faCircle}
 			label={t('param_radius')}
 			value={radius}
 			min={1}
 			step={1}
-			inputWidth={8}
+			inputWidth={11}
 			onChange={(nextRadius) => dispatch(setEntityRadius({ id: entityId, radius: nextRadius }))}
 		/>
 	);

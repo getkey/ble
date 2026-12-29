@@ -1,4 +1,5 @@
 import { AmmoType, AddType, BlockType } from './types/entity';
+import { Tool, type Material } from './types/tool';
 
 export const addTypeToBlock = {
 	[AddType.normalBlock]: BlockType.normal,
@@ -13,21 +14,33 @@ export const addTypeToBlock = {
 	[AddType.bouncyBall]: BlockType.bouncy,
 };
 
-export const addTypeLabelKeys: Record<AddType, string> = {
-	[AddType.normalBlock]: 'entity_normal_polygon',
-	[AddType.iceBlock]: 'entity_ice_polygon',
-	[AddType.breakableBlock]: 'entity_breakable_polygon',
-	[AddType.deadlyBlock]: 'entity_fire_polygon',
-	[AddType.bouncyBlock]: 'entity_bouncy_polygon',
-	[AddType.normalBall]: 'entity_normal_circle',
-	[AddType.iceBall]: 'entity_ice_circle',
-	[AddType.breakableBall]: 'entity_breakable_circle',
-	[AddType.deadlyBall]: 'entity_fire_circle',
-	[AddType.bouncyBall]: 'entity_bouncy_circle',
-	[AddType.endpoint]: 'entity_door',
-	[AddType.player]: 'entity_hoppi',
-	[AddType.text]: 'entity_text',
-	[AddType.paint]: 'entity_paint',
+export const toolLabelKeys: Record<Tool, string> = {
+	[Tool.select]: 'mode_select',
+	[Tool.block]: 'tool_block',
+	[Tool.shape]: 'tool_shape',
+	[Tool.circle]: 'tool_circle',
+	[Tool.hoppi]: 'entity_hoppi',
+	[Tool.door]: 'entity_door',
+	[Tool.text]: 'entity_text',
+};
+
+export const hintKeys: Record<Tool, string> = {
+	[Tool.select]: 'hint_select',
+	[Tool.block]: 'hint_block',
+	[Tool.shape]: 'hint_shape',
+	[Tool.circle]: 'hint_circle',
+	[Tool.hoppi]: 'hint_hoppi',
+	[Tool.door]: 'hint_door',
+	[Tool.text]: 'hint_text',
+};
+
+export const materialLabelKeys: Record<Material, string> = {
+	[BlockType.normal]: 'material_normal',
+	[BlockType.ice]: 'material_ice',
+	[BlockType.bouncy]: 'material_bouncy',
+	[BlockType.breakable]: 'material_breakable',
+	[BlockType.deadly]: 'material_deadly',
+	paint: 'entity_paint',
 };
 
 export const ammoLabelKeys: Record<AmmoType, string> = {

@@ -1,41 +1,39 @@
 import React, {
-	Fragment,
 	useEffect,
-	useLayoutEffect,
 	useRef,
 	useState,
 	type FunctionComponent,
 	type KeyboardEvent,
 	type PointerEvent,
-	type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCaretDown, faInfinity, faPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
 
 import { ammoLabelKeys } from '../aliases';
-import { darkSlateGray, selectColor } from '../config';
 import { useEditorDispatch } from '../hooks/useEditorStore';
 import { moveSlot } from '../store/geometry';
 import { setHoppiAmmo } from '../store/levelSlice';
 import { AmmoType } from '../types/entity';
-import { hexToString } from '../utils/color';
 import AmmoIcon from './AmmoIcon';
+import Menu from './Menu';
+import { theme } from './ui';
 
-export const TILE = 28;
+const TILE = 34;
 /** How far (px) the pointer must move on a tile before it drags instead of clicking */
 const DRAG_THRESHOLD = 4;
-const ink = hexToString(darkSlateGray);
-const accent = hexToString(selectColor);
-/** Tile borders: light, so the icons stand out; darker for empty slots (dashed) and on hover */
-const line = '#c9d1d1';
-const lineStrong = '#8d9999';
+const { accent, line } = theme;
+/** Darker than the other tiles' border, for empty slots (dashed) and on hover */
+const lineStrong = '#7f9a9a';
 
 const Strip = styled.div`
 	display: flex;
 	flex-wrap: wrap;
-	gap: 4px;
+	align-items: center;
+	gap: 6px;
+	/* room for the crosses sticking out of the tiles */
+	padding: 5px 6px 5px 2px;
 	border-radius: 4px;
 	&:focus-visible {
 		outline: 2px solid ${accent};
@@ -59,7 +57,7 @@ const Slot = styled.div<{ dropOn: 'left' | 'right' | null; dragged: boolean }>`
 	}
 `;
 
-export const Tile = styled.button<{ empty?: boolean }>`
+const Tile = styled.button<{ empty?: boolean }>`
 	width: ${TILE}px;
 	height: ${TILE}px;
 	padding: 0;
@@ -67,14 +65,19 @@ export const Tile = styled.button<{ empty?: boolean }>`
 	align-items: center;
 	justify-content: center;
 	font-size: 16px;
-	color: ${ink};
-	background: white;
+	color: ${theme.text};
+	background: ${theme.raised};
 	border: 1px ${({ empty }) => (empty ? `dashed ${lineStrong}` : `solid ${line}`)};
 	border-radius: 4px;
 	&:hover {
 		border-color: ${lineStrong};
 	}
 	cursor: grab;
+
+	@media (pointer: coarse) {
+		width: 40px;
+		height: 40px;
+	}
 	touch-action: none;
 	&:focus-visible {
 		outline: 2px solid ${accent};
@@ -97,49 +100,17 @@ const Remove = styled.button`
 	color: white;
 	background: ${accent};
 	cursor: pointer;
-`;
 
-const MenuAnchor = styled.div`
-	position: relative;
-`;
-
-const MenuButton = styled(Tile)`
-	width: auto;
-	padding: 0 4px;
-	gap: 2px;
-	cursor: pointer;
-	border-style: solid;
-`;
-
-// fixed, so the panel (which scrolls, so clips) doesn't cut it: placed by ShotMenu, inside the window
-const Menu = styled.div`
-	position: fixed;
-	z-index: 10;
-	display: flex;
-	flex-direction: column;
-	padding: 2px;
-	background: white;
-	border: 1px solid ${line};
-	border-radius: 4px;
-	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-`;
-
-const MenuItem = styled.button`
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 4px 8px;
-	white-space: nowrap;
-	font: inherit;
-	color: ${ink};
-	background: none;
-	border: none;
-	border-radius: 2px;
-	cursor: pointer;
-	text-align: start;
-	&:hover, &:focus-visible {
-		background: ${hexToString(selectColor)}22;
-		outline: none;
+	/* easier to hit than it looks */
+	&::after {
+		content: '';
+		position: absolute;
+		inset: -6px;
+	}
+	@media (pointer: coarse) {
+		width: 20px;
+		height: 20px;
+		font-size: 12px;
 	}
 `;
 
@@ -150,179 +121,6 @@ const EmptySquare = styled.span`
 	border: 1px dashed ${lineStrong};
 	border-radius: 2px;
 `;
-
-const Separator = styled.hr`
-	margin: 2px 4px;
-	border: none;
-	border-top: 1px solid ${line};
-`;
-
-/** A small ∞ in a tile's bottom corner: the tile is infinite ammo (leave it room: it sticks out) */
-export const InfiniteBadge = styled.span`
-	position: absolute;
-	bottom: -6px;
-	inset-inline-end: -6px;
-	width: 15px;
-	height: 15px;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	font-size: 9px;
-	color: white;
-	background: ${ink};
-	border-radius: 50%;
-	pointer-events: none;
-`;
-
-export type MenuEntry = {
-	key: string;
-	icon: ReactNode;
-	label: string;
-	title?: string;
-	separatorBefore?: boolean;
-	onSelect: () => void;
-};
-
-/** A button opening a small menu (the shots to append, switching between infinite and limited ammo) */
-export const ShotMenu: FunctionComponent<{ entries: MenuEntry[]; label: string; children: ReactNode }> = ({
-	entries,
-	label,
-	children,
-}) => {
-	const [open, setOpen] = useState(false);
-	const [active, setActive] = useState(0);
-	const anchor = useRef<HTMLDivElement>(null);
-	const button = useRef<HTMLButtonElement>(null);
-	const items = useRef<Array<HTMLButtonElement | null>>([]);
-	const menu = useRef<HTMLDivElement>(null);
-	const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
-
-	// under the button, its end edge on the button's (towards the canvas), but always inside the window
-	useLayoutEffect(() => {
-		if (!open || !button.current || !menu.current) {
-			setPosition(null);
-			return;
-		}
-		const at = button.current.getBoundingClientRect();
-		const { width, height } = menu.current.getBoundingClientRect();
-		const rtl = getComputedStyle(button.current).direction === 'rtl';
-		const margin = 4;
-		const left = rtl ? at.left : at.right - width;
-		const below = at.bottom + 2;
-		setPosition({
-			left: Math.min(Math.max(left, margin), window.innerWidth - width - margin),
-			top: below + height > window.innerHeight - margin ? Math.max(margin, at.top - 2 - height) : below,
-		});
-	}, [open]);
-
-	// it's placed once: close it when what it's placed against moves
-	useEffect(() => {
-		if (!open) return undefined;
-		const onMove = (ev: Event): void => {
-			if (ev.target instanceof Node && menu.current?.contains(ev.target)) return;
-			setOpen(false);
-		};
-		window.addEventListener('resize', onMove);
-		window.addEventListener('scroll', onMove, true);
-		return () => {
-			window.removeEventListener('resize', onMove);
-			window.removeEventListener('scroll', onMove, true);
-		};
-	}, [open]);
-
-	// once it's placed (a hidden item can't take the focus)
-	useEffect(() => {
-		if (open && position) items.current[active]?.focus();
-	}, [open, position, active]);
-
-	// close on a press anywhere else
-	useEffect(() => {
-		if (!open) return undefined;
-		const onDown = (ev: Event): void => {
-			if (!anchor.current?.contains(ev.target as Node)) setOpen(false);
-		};
-		document.addEventListener('pointerdown', onDown);
-		return () => document.removeEventListener('pointerdown', onDown);
-	}, [open]);
-
-	const close = (): void => {
-		setOpen(false);
-		button.current?.focus();
-	};
-	const pick = (entry: MenuEntry): void => {
-		entry.onSelect();
-		close();
-	};
-
-	const onMenuKeyDown = (ev: KeyboardEvent<HTMLDivElement>): void => {
-		if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
-			ev.preventDefault();
-			ev.stopPropagation();
-			setActive((index) => (index + (ev.key === 'ArrowDown' ? 1 : entries.length - 1)) % entries.length);
-		} else if (ev.key === 'Escape') {
-			ev.preventDefault();
-			ev.stopPropagation();
-			close();
-		} else if (ev.key === 'Tab') {
-			setOpen(false);
-		} else if (ev.key === ' ' || ev.key === 'Enter') {
-			// the item clicks itself; keep Space from also switching the editor to pan
-			ev.stopPropagation();
-		}
-	};
-
-	return (
-		<MenuAnchor ref={anchor}>
-			<MenuButton
-				ref={button}
-				type="button"
-				aria-haspopup="menu"
-				aria-expanded={open}
-				aria-label={label}
-				title={label}
-				onClick={() => {
-					setActive(0);
-					setOpen(!open);
-				}}
-				onKeyDown={(ev) => {
-					if (ev.key === ' ' || ev.key === 'Enter') ev.stopPropagation();
-					if (ev.key === 'ArrowDown') {
-						ev.preventDefault();
-						setActive(0);
-						setOpen(true);
-					}
-				}}
-			>
-				{children}
-			</MenuButton>
-			{open && (
-				<Menu
-					ref={menu}
-					role="menu"
-					onKeyDown={onMenuKeyDown}
-					style={position ?? { top: 0, left: 0, visibility: 'hidden' }}
-				>
-					{entries.map((entry, index) => (
-						<Fragment key={entry.key}>
-							{entry.separatorBefore && <Separator />}
-							<MenuItem
-								ref={(el) => { items.current[index] = el; }}
-								type="button"
-								role="menuitem"
-								tabIndex={index === active ? 0 : -1}
-								title={entry.title}
-								onClick={() => pick(entry)}
-							>
-								{entry.icon}
-								{entry.label}
-							</MenuItem>
-						</Fragment>
-					))}
-				</Menu>
-			)}
-		</MenuAnchor>
-	);
-};
 
 const cycle: Record<AmmoType, AmmoType> = {
 	[AmmoType.bullet]: AmmoType.grenade,
@@ -345,12 +143,10 @@ type Props = {
 	entityId: string;
 	/** in firing order */
 	magazine: AmmoType[];
-	/** switches to infinite ammo */
-	onInfinite: () => void;
 };
 
 /** Hoppi's limited ammo: a tile per shot, first shot on the left, to click (change), drag (reorder) or remove */
-const MagazineParam: FunctionComponent<Props> = ({ entityId, magazine, onInfinite }) => {
+const MagazineParam: FunctionComponent<Props> = ({ entityId, magazine }) => {
 	const { t } = useTranslation();
 	const dispatch = useEditorDispatch();
 	const tiles = useRef<Array<HTMLButtonElement | null>>([]);
@@ -527,28 +323,18 @@ const MagazineParam: FunctionComponent<Props> = ({ entityId, magazine, onInfinit
 					</Remove>
 				</Slot>
 			))}
-			<ShotMenu
+			<Menu
 				label={t('magazine_add')}
-				entries={[
-					...[AmmoType.bullet, AmmoType.grenade, AmmoType.empty].map((ammo) => ({
-						key: ammo,
-						icon: ammo === AmmoType.empty ? <EmptySquare /> : <AmmoIcon ammo={ammo} />,
-						label: label(ammo),
-						title: ammo === AmmoType.empty ? t('magazine_empty_hint') : undefined,
-						onSelect: () => append(ammo),
-					})),
-					{
-						key: 'infinite',
-						icon: <FontAwesomeIcon icon={faInfinity} />,
-						label: t('ammo_infinite'),
-						separatorBefore: true,
-						onSelect: onInfinite,
-					},
-				]}
+				entries={[AmmoType.bullet, AmmoType.grenade, AmmoType.empty].map((ammo) => ({
+					key: ammo,
+					icon: ammo === AmmoType.empty ? <EmptySquare /> : <AmmoIcon ammo={ammo} />,
+					label: label(ammo),
+					title: ammo === AmmoType.empty ? t('magazine_empty_hint') : undefined,
+					onSelect: () => append(ammo),
+				}))}
 			>
 				<FontAwesomeIcon icon={faPlus} />
-				<FontAwesomeIcon icon={faCaretDown} widthAuto />
-			</ShotMenu>
+			</Menu>
 		</Strip>
 	);
 };

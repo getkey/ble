@@ -1,10 +1,9 @@
 import React, { type ChangeEvent, type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faReply } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
 import { setDoorRightFacing } from '../store/levelSlice';
+import { Checkbox, FieldRow } from './ui';
 
 type Props = {
 	entityId: string;
@@ -20,13 +19,10 @@ const TextureMirroringParam: FunctionComponent<Props> = ({ entityId, rightFacing
 	};
 
 	return (
-		<label>
-			<FontAwesomeIcon icon={faReply} />
-			&#32;
+		<FieldRow>
 			{t('param_flip_horizontally')}
-			&#32;
-			<input type="checkbox" checked={rightFacing} onChange={onToggleFacing} />
-		</label>
+			<Checkbox type="checkbox" checked={rightFacing} onChange={onToggleFacing} />
+		</FieldRow>
 	);
 };
 

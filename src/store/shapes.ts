@@ -3,11 +3,11 @@
 import { nanoid } from 'nanoid';
 
 import type IPoint from '../types/point';
-import { Tool, addTypeFor } from '../types/tool';
+import { Tool, addTypeFor, type Material } from '../types/tool';
 import { snapToGrid } from '../utils/geom';
 import { selectAndCleanEntities } from './actions';
 import { finishDrawing } from './drawing';
-import { MAX_SCALE, MIN_SCALE, setPosition, setScale, setTool } from './editorSlice';
+import { MAX_SCALE, MIN_SCALE, addToSelection, setDraftEntity, setMaterial, setPosition, setScale, setTool } from './editorSlice';
 import { boxCenter, createDefaultEntity, isPolygonEntity, selectionAsAabb, translateEntityInPlace } from './geometry';
 import type { EditorDispatch, EditorRootState } from './index';
 import { addEntities } from './levelSlice';
@@ -30,6 +30,26 @@ export function pickTool(tool: Tool) {
 		}
 		if (tool !== Tool.select) dispatch(selectAndCleanEntities([]));
 		dispatch(setTool(tool));
+	};
+}
+
+/** Picks what the next shape is made of, and the one being drawn. */
+export function pickMaterial(material: Material) {
+	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
+		dispatch(setMaterial(material));
+		const { draft, tool } = getState().editor;
+		if (!draft?.entity) return;
+		const entity = createDefaultEntity(addTypeFor(tool, material), { x: 0, y: 0 }, 0);
+		if (isPolygonEntity(entity)) dispatch(setDraftEntity({ ...entity, id: draft.entityId }));
+	};
+}
+
+export function selectAll() {
+	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
+		if (getState().editor.draft) return;
+		// with the tool that can act on them
+		if (getState().editor.tool !== Tool.select) dispatch(setTool(Tool.select));
+		dispatch(addToSelection(selectLevel(getState()).entities.map((e) => e.id)));
 	};
 }
 

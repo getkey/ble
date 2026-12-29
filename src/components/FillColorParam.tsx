@@ -1,17 +1,18 @@
 import React, { type ChangeEvent, type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faPalette } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
 import { useUndoGroupHandlers } from '../hooks/useUndoGroupHandlers';
 import { setEntityFillColor } from '../store/levelSlice';
 import { hexToString, stringToHex } from '../utils/color';
+import { FieldRow, fieldCss } from './ui';
 
-const Container = styled.div`
-	display: flex;
-	flex-direction: column;
+const ColorInput = styled.input`
+	${fieldCss}
+	width: 72px;
+	height: 40px;
+	padding: 4px;
 `;
 
 type Props = {
@@ -30,21 +31,16 @@ const FillColorParam: FunctionComponent<Props> = ({ entityId, fillColor }) => {
 	const { onFocus, onBlur } = useUndoGroupHandlers();
 
 	return (
-		<Container>
-			<label>
-				<FontAwesomeIcon icon={faPalette} />
-				&#32;
-				{t('param_fill_color')}
-				&#32;
-				<input
-					type="color"
-					value={hexToString(fillColor)}
-					onChange={onChange}
-					onFocus={onFocus}
-					onBlur={onBlur}
-				/>
-			</label>
-		</Container>
+		<FieldRow>
+			{t('param_fill_color')}
+			<ColorInput
+				type="color"
+				value={hexToString(fillColor)}
+				onChange={onChange}
+				onFocus={onFocus}
+				onBlur={onBlur}
+			/>
+		</FieldRow>
 	);
 };
 

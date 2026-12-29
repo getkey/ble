@@ -35,20 +35,12 @@ export function hoppiAmmo(params: HoppiEntity['params']): HoppiAmmo {
 	return isFiniteHoppiParams(params) ? { magazine: [...params.magazine].reverse() } : { infinite: params.infiniteAmmo };
 }
 
-const BLOCK_TYPE_TO_KEY_PART: Record<BlockType, string> = {
-	[BlockType.normal]: 'normal',
-	[BlockType.ice]: 'ice',
-	[BlockType.breakable]: 'breakable',
-	[BlockType.deadly]: 'fire',
-	[BlockType.bouncy]: 'bouncy',
-};
-
 export function entityLabelKey(entity: EditorEntity): string {
 	switch (entity.kind) {
 		case 'block':
-			return `entity_${BLOCK_TYPE_TO_KEY_PART[entity.type]}_polygon`;
+			return 'tool_shape';
 		case 'ball':
-			return `entity_${BLOCK_TYPE_TO_KEY_PART[entity.type]}_circle`;
+			return 'tool_circle';
 		case 'door':
 			return 'entity_door';
 		case 'hoppi':

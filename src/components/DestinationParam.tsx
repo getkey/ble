@@ -1,12 +1,23 @@
 import React, { useEffect, useState, type ChangeEvent, type FocusEvent, type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faLink } from '@fortawesome/free-solid-svg-icons';
+import styled from '@emotion/styled';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
 import { useUndoGroupHandlers } from '../hooks/useUndoGroupHandlers';
 import { setDoorDestination } from '../store/levelSlice';
 import { doorDestinationRegex } from '../store/types';
+import { FieldRow, fieldCss } from './ui';
+
+const Row = styled(FieldRow)`
+	flex: 1 1 auto;
+	gap: 8px;
+	white-space: nowrap;
+`;
+const Input = styled.input`
+	${fieldCss}
+	flex: 1 1 220px;
+	min-width: 100px;
+`;
 
 type Props = {
 	entityId: string;
@@ -50,21 +61,18 @@ const DestinationParam: FunctionComponent<Props> = ({ entityId, destination: pro
 	};
 
 	return (
-		<label title={t('destination_tooltip')}>
-			<FontAwesomeIcon icon={faLink} />
-			&#32;
+		<Row title={t('destination_tooltip')}>
 			{t('param_destination')}
-			&#32;
-			<input
+			<Input
 				type="text"
 				value={destination ?? ''}
 				onChange={onChange}
-				placeholder="https://bombhopper.io/levels/b3cd72ad-e47c-4aac-a720-3ea871d0330c"
+				placeholder={t('destination_menu')}
 				pattern={doorDestinationRegex.source}
 				onFocus={onFocus}
 				onBlur={onBlur}
 			/>
-		</label>
+		</Row>
 	);
 };
 

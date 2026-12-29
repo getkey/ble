@@ -5,20 +5,35 @@
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
-	color-scheme: light;
-	color: #000;
-	font-family: sans-serif;
+	background: #121f1f;
+	color-scheme: dark;
+	accent-color: #00ffff;
+	color: #fff;
+	/* the game brings Poppins along */
+	font: 14px/1.4 Poppins, system-ui, sans-serif;
+	-webkit-user-select: none;
+	user-select: none;
 }
 
-.ble-ui {
-	z-index: 1;
-	flex-shrink: 0;
+.ble-editor :is(input, textarea) {
+	-webkit-user-select: text;
+	user-select: text;
 }
 
-.ble-canvas {
+.ble-stage {
 	flex: 1 1 auto;
 	min-height: 0;
 	position: relative;
+	overflow: hidden;
+}
+
+[dir=rtl] .ble-mirrored {
+	transform: scaleX(-1);
+}
+
+.ble-canvas {
+	position: absolute;
+	inset: 0;
 	overflow: hidden;
 }
 
@@ -27,6 +42,7 @@
 	width: 100%;
 	height: 100%;
 	outline: none;
+	touch-action: none;
 }
 
 /* keyboard focus on the canvas (Tab), not after a click */

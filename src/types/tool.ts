@@ -64,3 +64,16 @@ export function addTypeFor(tool: Tool, material: Material): AddType {
 			return polygonTypes[material];
 	}
 }
+
+export const TOOLS: readonly Tool[] = [Tool.select, Tool.block, Tool.shape, Tool.circle, Tool.hoppi, Tool.door, Tool.text];
+
+/** The key that picks each tool */
+export const TOOL_KEYS: Record<Tool, string> = {
+	[Tool.select]: 'v',
+	[Tool.block]: 'b',
+	[Tool.shape]: 'p',
+	[Tool.circle]: 'c',
+	[Tool.hoppi]: 'h',
+	[Tool.door]: 'd',
+	[Tool.text]: 't',
+};

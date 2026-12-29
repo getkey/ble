@@ -1,16 +1,17 @@
 import React, { Fragment, type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
-import { faLayerGroup } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
 import { selectLevel } from '../store/index';
 import { reorderEntity } from '../store/levelSlice';
 import type { EditorEntity } from '../store/types';
 import NumberWithSlider from './NumberWithSlider';
+import { theme } from './ui';
 
 const Tip = styled.p`
-	margin-bottom: 0;
+	margin: 0;
+	color: ${theme.muted};
 `;
 
 type Props = {
@@ -27,7 +28,6 @@ const ZOrderParam: FunctionComponent<Props> = ({ entity }) => {
 	return (
 		<Fragment>
 			<NumberWithSlider
-				icon={faLayerGroup}
 				label={t('param_z_order')}
 				// shown from 1
 				value={position + 1}

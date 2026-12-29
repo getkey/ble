@@ -3,18 +3,24 @@ import { Application } from '@pixi/react';
 import type { Application as PixiApplication } from 'pixi.js';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { Provider } from 'react-redux';
+import { ToastContainer, Zoom } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 
 import '../global.css';
 import { useEditorInteractions } from '../hooks/useEditorInteractions';
 import { EditorReduxContext, useEditorDispatch } from '../hooks/useEditorStore';
 import { EditorHostContext, type EditorHostCallbacks } from '../hooks/useHost';
+import { LayoutContext, useMeasuredLayout } from '../hooks/useLayout';
 import { editorI18n, isRtlLanguage, resolveLanguage } from '../i18n';
 import { setFontLoaded, setPosition, setScale, startScale } from '../store/editorSlice';
 import { getEditorStore, loadLevelAndCenter, type EditorStore } from '../store/index';
 import { loadEditorFont } from '../utils/font';
 import { initLevelWasm } from '../utils/level';
-import DomApp from './DomApp';
+import { EDITOR_TOAST_CONTAINER } from '../utils/toast';
+import Overlays from './Overlays';
 import PixiApp from './PixiApp';
+import ToolRail from './ToolRail';
+import TopBar from './TopBar';
 import './pixiExtend';
 
 export type EditorProps = EditorHostCallbacks & {
@@ -45,6 +51,8 @@ type InnerProps = {
 const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initialLevelKey, viewCenter, host }) => {
 	const { t, i18n } = useTranslation();
 	const dispatch = useEditorDispatch();
+	const rootRef = useRef<HTMLDivElement | null>(null);
+	const layout = useMeasuredLayout(rootRef);
 	const canvasContainerRef = useRef<HTMLDivElement | null>(null);
 	const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
 	const activeLang = i18n.resolvedLanguage ?? i18n.language ?? 'en';
@@ -91,26 +99,39 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 
 	return (
 		<EditorHostContext.Provider value={host}>
-			<div className="ble-editor" lang={activeLang} dir={dir}>
-				<div className="ble-ui">
-					<DomApp />
+			<LayoutContext.Provider value={layout}>
+				<div className="ble-editor" lang={activeLang} dir={dir} ref={rootRef}>
+					<TopBar />
+					<div className="ble-stage">
+						<div className="ble-canvas" ref={canvasContainerRef}>
+							<Application
+								background={0x121f1f}
+								antialias
+								// sharp on high-density screens: drawn at the device's pixels, sized in CSS pixels
+								resolution={window.devicePixelRatio || 1}
+								autoDensity
+								resizeTo={canvasContainerRef}
+								onInit={handleInit}
+							>
+								<Provider context={EditorReduxContext} store={store}>
+									<PixiApp />
+								</Provider>
+							</Application>
+						</div>
+						<Overlays />
+					</div>
+					{layout.layout === 'upright' && <ToolRail />}
+					<ToastContainer
+						containerId={EDITOR_TOAST_CONTAINER}
+						// away from the tools and the selection bar
+						position="top-center"
+						style={{ top: 64 }}
+						theme="dark"
+						rtl={dir === 'rtl'}
+						transition={Zoom} // less distracting
+					/>
 				</div>
-				<div className="ble-canvas" ref={canvasContainerRef}>
-					<Application
-						background={0x121f1f}
-						antialias
-						// sharp on high-density screens: drawn at the device's pixels, sized in CSS pixels
-						resolution={window.devicePixelRatio || 1}
-						autoDensity
-						resizeTo={canvasContainerRef}
-						onInit={handleInit}
-					>
-						<Provider context={EditorReduxContext} store={store}>
-							<PixiApp />
-						</Provider>
-					</Application>
-				</div>
-			</div>
+			</LayoutContext.Provider>
 		</EditorHostContext.Provider>
 	);
 };

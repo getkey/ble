@@ -2,8 +2,6 @@ import React, { Fragment, useState, type ChangeEvent, type FunctionComponent } f
 import { useTranslation } from 'react-i18next';
 import languages from 'iso-639-1';
 import styled from '@emotion/styled';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faAlignLeft, faLanguage, faTextHeight, faTrashCan } from '@fortawesome/free-solid-svg-icons';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
 import { useUndoGroupHandlers } from '../hooks/useUndoGroupHandlers';
@@ -15,28 +13,39 @@ import {
 } from '../store/levelSlice';
 import type { TextEntity } from '../store/types';
 import type { Align } from '../types/snapshot';
-import DangerButton from './DangerButton';
+import { Icon } from './icons';
 import NumberWithSlider from './NumberWithSlider';
+import { FieldRow, IconButton, TextButton, fieldCss } from './ui';
 
 const ALIGN_OPTIONS: readonly Align[] = ['left', 'center', 'right', 'justify'];
 const ALL_LANGUAGE_CODES = languages.getAllCodes();
 /** offered first when adding a language: the game's main languages, in this order */
 const SUGGESTED_LANGUAGE_CODES = ['es', 'fr', 'de', 'pt', 'ru', 'ar', 'zh'];
 
-const LanguageList = styled.div`
-	display: table;
+const Copy = styled.div`
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
 `;
-const LanguageRow = styled.div`
-	display: table-row;
-
-	* {
-		display: table-cell;
-		vertical-align: middle;
-	}
+const CopyHeader = styled.div`
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
 `;
-
-const LangLabel = styled.label`
-	text-align: end;
+const TextArea = styled.textarea`
+	${fieldCss}
+	padding: 8px;
+	width: 100%;
+	resize: vertical;
+`;
+const AddLanguage = styled.div`
+	display: flex;
+	gap: 6px;
+`;
+const Select = styled.select`
+	${fieldCss}
+	min-width: 0;
+	flex: 0 1 auto;
 `;
 
 type Props = {
@@ -51,6 +60,31 @@ const ALIGN_LABEL_KEYS: Record<Align, string> = {
 	justify: 'align_justify',
 };
 
+const BarTextArea = styled(TextArea)`
+	flex: 1 1 260px;
+	min-width: 120px;
+	min-height: 52px;
+	resize: none;
+`;
+
+/** The text the level shows: the English one (the level format requires it, and the game falls back to it) */
+export const TextField: FunctionComponent<Props> = ({ entityId, params }) => {
+	const { t } = useTranslation();
+	const dispatch = useEditorDispatch();
+	return (
+		<BarTextArea
+			dir="auto"
+			rows={2}
+			wrap="off"
+			aria-label={t('entity_text')}
+			value={params.copy.en ?? ''}
+			onChange={(ev) => dispatch(setTextCopy({ id: entityId, lang: 'en', text: ev.target.value }))}
+			{...useUndoGroupHandlers()}
+		/>
+	);
+};
+
+/** Its other languages, and how it looks */
 const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 	const { t } = useTranslation();
 	// the language to add: kept while it's still available, otherwise the next suggested one
@@ -88,39 +122,39 @@ const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 
 	return (
 		<Fragment>
-			<LanguageList>
-				{Object.entries(params.copy)
-					.filter(([, copy]) => copy !== undefined)
-					.map(([code, copy]) => (
-						<LanguageRow key={code}>
-							<div>
-								<LangLabel htmlFor={`text-param-${code}`}>{languages.getNativeName(code)}:</LangLabel>
-								{code !== 'en' && (
-									<DangerButton
-										onClick={(): void => onRemoveLanguage(code)}
-										title={t('remove_language')}
-									>
-										<FontAwesomeIcon icon={faTrashCan} />
-									</DangerButton>
-								)}
-							</div>
-							<textarea
-								id={`text-param-${code}`}
-								rows={3}
-								cols={40}
-								wrap="off"
-								value={copy}
-								onChange={(ev): void => onChangeText(ev, code)}
-								onFocus={onFocus}
-								onBlur={onBlur}
-								minLength={1}
-							/>
-						</LanguageRow>
-					))}
-			</LanguageList>
+			{Object.entries(params.copy)
+				// English is in the selection bar
+				.filter(([code, copy]) => copy !== undefined && code !== 'en')
+				.map(([code, copy]) => (
+					<Copy key={code}>
+						<CopyHeader>
+							<label htmlFor={`text-param-${code}`}>{languages.getNativeName(code)}</label>
+							<IconButton
+								type="button"
+								danger
+								onClick={(): void => onRemoveLanguage(code)}
+								title={t('remove_language')}
+								aria-label={t('remove_language')}
+							>
+								<Icon name="delete" />
+							</IconButton>
+						</CopyHeader>
+						<TextArea
+							id={`text-param-${code}`}
+							dir="auto"
+							rows={2}
+							wrap="off"
+							value={copy}
+							onChange={(ev): void => onChangeText(ev, code)}
+							onFocus={onFocus}
+							onBlur={onBlur}
+							minLength={1}
+						/>
+					</Copy>
+				))}
 			{unusedLanguages.length > 0 && (
-				<div>
-					<select
+				<AddLanguage>
+					<Select
 						value={languageToAdd}
 						onChange={(ev): void => setPickedLanguage(ev.target.value)}
 						aria-label={t('add_language')}
@@ -128,27 +162,19 @@ const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 						{unusedLanguages.map((code) => (
 							<option key={code} value={code}>{languages.getNativeName(code)}</option>
 						))}
-					</select>
-					<button onClick={onAddLanguage}>
-						<FontAwesomeIcon icon={faLanguage} />
-						&#32;
-						{t('add_language')}
-					</button>
-				</div>
+					</Select>
+					<TextButton type="button" onClick={onAddLanguage}>{t('add_language')}</TextButton>
+				</AddLanguage>
 			)}
-			<label>
-				<FontAwesomeIcon icon={faAlignLeft} />
-				&#32;
+			<FieldRow>
 				{t('param_align')}
-				&#32;
-				<select value={params.align} onChange={onChangeAlign}>
+				<Select value={params.align} onChange={onChangeAlign}>
 					{ALIGN_OPTIONS.map((align) => (
 						<option key={align} value={align}>{t(ALIGN_LABEL_KEYS[align])}</option>
 					))}
-				</select>
-			</label>
+				</Select>
+			</FieldRow>
 			<NumberWithSlider
-				icon={faTextHeight}
 				label={t('param_size')}
 				value={params.fontSize}
 				min={1}

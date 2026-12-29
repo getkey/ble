@@ -21,7 +21,7 @@ const activeCss = `
 
 const Column = styled(Panel)`
 	flex: none;
-	width: 66px;
+	width: 74px;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;

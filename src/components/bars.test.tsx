@@ -155,16 +155,16 @@ describe('top bar and menu', () => {
 
 describe('undo steps and keys of fields that go away', () => {
 	test('a field that disappears with the focus ends its undo step', () => {
-		const store = select([entity(AddType.normalBall, 'c')]);
+		const store = select([entity(AddType.text, 't')]);
 		fireEvent.click(button('More options'));
-		const radius = screen.getByRole('slider', { name: 'Radius' });
-		fireEvent.focus(radius);
-		fireEvent.change(radius, { target: { value: '50' } });
+		const size = screen.getByRole('slider', { name: 'Size' });
+		fireEvent.focus(size);
+		fireEvent.change(size, { target: { value: '50' } });
 		act(() => { store.dispatch(setSelection([])); });
 		store.dispatch(pickTool(Tool.circle));
 		store.dispatch(addShape({ x: 300, y: 300 }, null));
 		store.dispatch(undo());
-		expect(entitiesOf(store)).toMatchObject([{ params: { radius: 50 } }]);
+		expect(entitiesOf(store)).toMatchObject([{ params: { fontSize: 50 } }]);
 	});
 
 	test('the keys on Hoppi’s shots never go further than the shots', () => {
@@ -212,12 +212,13 @@ describe('selection bar', () => {
 		expect(maybe('button', 'Duplicate')).toBeNull();
 	});
 
-	test('a circle: no paint; its radius under More options', () => {
+	test('a circle: no paint; its size is set on its edge, not in a field', () => {
 		select([entity(AddType.iceBall, 'c')]);
 		expect(radio('Ice').checked).toBe(true);
 		expect(maybe('radio', 'Paint')).toBeNull();
 		more();
-		screen.getByRole('spinbutton', { name: 'Radius' });
+		expect(maybe('spinbutton', 'Radius')).toBeNull();
+		screen.getByRole('spinbutton', { name: 'Layer' });
 	});
 
 	test('paint: colour and opacity under More options, neither fixed nor loose', () => {

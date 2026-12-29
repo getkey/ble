@@ -10,7 +10,6 @@ import AngleParam from './AngleParam';
 import FillColorParam from './FillColorParam';
 import { Icon } from './icons';
 import OpacityParam from './OpacityParam';
-import RadiusParam from './RadiusParam';
 import StaticChoice from './StaticChoice';
 import TextParam from './TextParam';
 import TextureMirroringParam from './TextureMirroringParam';
@@ -71,7 +70,6 @@ const MoreOptions: FunctionComponent<{ selected: EditorEntity[] }> = ({ selected
 		<Drawer className={layout} role="group" aria-label={t('more_options')}>
 			{entity?.kind === 'hoppi' && <StaticChoice ids={ids} isStatic={entity.params.isStatic} />}
 			{entity?.kind === 'text' && <TextParam entityId={entity.id} params={entity.params} />}
-			{entity?.kind === 'ball' && <RadiusParam entityId={entity.id} radius={entity.params.radius} />}
 			{entity?.kind === 'door' && <TextureMirroringParam entityId={entity.id} rightFacing={entity.params.rightFacing} />}
 			{entity && 'fillColor' in entity.params && <FillColorParam entityId={entity.id} fillColor={entity.params.fillColor} />}
 			{entity && 'opacity' in entity.params && <OpacityParam entityId={entity.id} opacity={entity.params.opacity} />}

@@ -106,6 +106,7 @@
 	"toast_cannot_remove_vertex": "Can't remove this corner: the shape would become invalid. Delete the whole shape instead.",
 	"toast_clipboard_refused": "The browser doesn't let the editor use the clipboard here.",
 	"toast_copied": "Copied!",
+	"toast_nothing_to_paste": "The clipboard holds nothing from a level.",
 	"toast_shape_invalid": "This shape isn't valid yet: its outline crosses itself or can't be split into convex pieces. Add or remove points (Backspace removes the last one), or press Escape again to discard it.",
 	"tool_block": "Block",
 	"tool_circle": "Circle",

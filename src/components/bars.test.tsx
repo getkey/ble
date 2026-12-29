@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 
 import { createTestStore, renderInEditor } from '../test/renderInEditor';
 import type { LayoutKind } from '../hooks/useLayout';
 import { setMaterial, setSelection, setVertexSelection } from '../store/editorSlice';
 import { createDefaultEntity, hoppiAmmo } from '../store/geometry';
-import { createEntityAt, pickTool, placeVertexAt, selectCanUndo, selectLevel, type EditorStore } from '../store/index';
+import { addShape, createEntityAt, pickTool, placeVertexAt, selectCanUndo, selectLevel, type EditorStore } from '../store/index';
 import { undo } from '../store/levelSlice';
 import type { BlockEntity, EditorEntity, HoppiEntity } from '../store/types';
 import { EditorMode } from '../types/editor';
@@ -150,6 +150,45 @@ describe('top bar and menu', () => {
 		expect(selectLevel(store.getState()).timings).toEqual([12000, 12000]);
 		store.dispatch(undo());
 		expect(selectLevel(store.getState()).timings).toEqual([0, 0]);
+	});
+});
+
+describe('undo steps and keys of fields that go away', () => {
+	test('a field that disappears with the focus ends its undo step', () => {
+		const store = select([entity(AddType.normalBall, 'c')]);
+		fireEvent.click(button('More options'));
+		const radius = screen.getByRole('slider', { name: 'Radius' });
+		fireEvent.focus(radius);
+		fireEvent.change(radius, { target: { value: '50' } });
+		act(() => { store.dispatch(setSelection([])); });
+		store.dispatch(pickTool(Tool.block));
+		store.dispatch(addShape({ x: 300, y: 300 }, null));
+		store.dispatch(undo());
+		expect(entitiesOf(store)).toMatchObject([{ params: { radius: 50 } }]);
+	});
+
+	test('the keys on Hoppi’s shots never go further than the shots', () => {
+		const store = select([entity(AddType.player, 'h')]);
+		fireEvent.click(radio('Limited'));
+		const shot = button('1: Bomb');
+		shot.focus();
+		expect(fireEvent.keyDown(shot, { key: 'Delete' })).toBe(false);
+		const strip = screen.getByRole('group', { name: /shot/i });
+		expect(document.activeElement).toBe(strip);
+		expect(fireEvent.keyDown(strip, { key: 'Delete' })).toBe(false);
+		expect(fireEvent.keyDown(strip, { key: 'Backspace' })).toBe(false);
+		fireEvent.keyDown(strip, { key: 'b' });
+		expect(hoppiAmmo((entitiesOf(store)[0] as HoppiEntity).params)).toEqual({ magazine: [AmmoType.bullet] });
+	});
+
+	test('More options closes with a new selection, and stays while the same is selected', () => {
+		const store = select([block('a'), block('b')]);
+		act(() => { store.dispatch(setSelection(['a'])); });
+		fireEvent.click(button('More options'));
+		fireEvent.click(radio('Ice'));
+		expect(button('More options').getAttribute('aria-expanded')).toBe('true');
+		act(() => { store.dispatch(setSelection(['b'])); });
+		expect(button('More options').getAttribute('aria-expanded')).toBe('false');
 	});
 });
 

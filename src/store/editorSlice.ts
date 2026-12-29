@@ -59,7 +59,7 @@ export type EditorSliceState = {
 	/** The polygon being drawn (addVertex mode). It lives here, outside the level, until it's valid and committed. */
 	draft: DrawDraft | null;
 	/** a new drawing that undo emptied: redo brings it back (cleared by any level change) */
-	abandonedDraft: DrawDraft | null;
+	abandonedDraft: (DrawDraft & { tool: Tool }) | null;
 	/** Grid-snapped world position of the pointer while in an add mode (for the ghost preview), null when off-canvas */
 	drawCursor: IPoint | null;
 	/** How far the level last sent to the host's Test was moved (see normalizedEntities): positions it reports back are
@@ -176,13 +176,16 @@ export const editorSlice = createSlice({
 		},
 		/** Undo emptied a new drawing: end it, but keep it for redo. */
 		abandonDraft(state) {
-			state.abandonedDraft = state.draft;
+			state.abandonedDraft = state.draft && { ...state.draft, tool: state.tool };
 			state.draft = null;
 			if (state.mode === EditorMode.addVertex) state.mode = toolMode(state.tool);
 		},
 		restoreAbandonedDraft(state) {
 			if (!state.abandonedDraft) return;
-			state.draft = state.abandonedDraft;
+			const { tool, ...draft } = state.abandonedDraft;
+			// the tool may have changed meanwhile
+			state.tool = tool;
+			state.draft = draft;
 			state.abandonedDraft = null;
 			state.mode = EditorMode.addVertex;
 		},

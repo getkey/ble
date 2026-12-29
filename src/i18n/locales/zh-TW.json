@@ -106,6 +106,7 @@
 	"toast_cannot_remove_vertex": "無法刪除：形狀將變為無效。請改為刪除整個形狀。",
 	"toast_clipboard_refused": "瀏覽器不允許編輯器在此使用剪貼簿。",
 	"toast_copied": "已複製！",
+	"toast_nothing_to_paste": "剪貼簿中沒有關卡內容。",
 	"toast_shape_invalid": "此形狀尚無效：其輪廓自相交或無法拆分為凸塊。請新增或刪除點（Backspace 刪除最後一個點），或再次按 Esc 放棄。",
 	"tool_block": "方塊",
 	"tool_circle": "圓形",

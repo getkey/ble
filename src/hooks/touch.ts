@@ -29,14 +29,11 @@ export function cornersOf(entities: ReadonlyArray<EditorEntity>): Array<{ entity
 }
 
 /**
- * How far around its corners a finger inside a shape still takes them: less on a small shape, or its middle would be
- * all corners and the shape couldn't be moved
+ * How far from a corner a finger inside an object, or a grid cell, still takes it: less in a small one, or its middle
+ * would be all corners, and it couldn't be tapped or moved
  */
-export function reachInside(vertices: ReadonlyArray<Vertex>, reach: number): number {
-	const xs = vertices.map((v) => v.x);
-	const ys = vertices.map((v) => v.y);
-	const side = Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-	return Math.min(reach, side * 0.3);
+export function reachInside({ w, h }: { w: number; h: number }, reach: number): number {
+	return Math.min(reach, Math.min(w, h) * 0.3);
 }
 
 /** The tool a key picks: by its letter, or by where it is on a keyboard without Latin letters */

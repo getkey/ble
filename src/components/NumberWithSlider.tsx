@@ -51,10 +51,11 @@ const NumberWithSlider: FunctionComponent<Props> = ({ label, value, onChange, mi
 				/>
 			</FieldRow>
 			{max === undefined
-				? <InfiniteRange value={value} min={min} step={step} onChange={onChange} {...undoGroup} />
+				? <InfiniteRange aria-label={label} value={value} min={min} step={step} onChange={onChange} {...undoGroup} />
 				: (
 					<input
 						type="range"
+						aria-label={label}
 						min={min}
 						max={max}
 						step={step}

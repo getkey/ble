@@ -47,12 +47,13 @@ export function pasteFromSystem() {
 			editorToast.error(editorI18n.t('toast_clipboard_refused'), { autoClose: 4000 });
 			return;
 		}
-		await dispatch(pasteFromClipboard(content));
+		if (!await dispatch(pasteFromClipboard(content))) editorToast.error(editorI18n.t('toast_nothing_to_paste'), { autoClose: 4000 });
 	};
 }
 
+/** Adds the objects in `clipboardContent`; false if it holds none */
 export function pasteFromClipboard(clipboardContent: string) {
-	return (dispatch: EditorDispatch, getState: () => EditorRootState): Promise<void> => deserializePrefab(clipboardContent.trim())
+	return (dispatch: EditorDispatch, getState: () => EditorRootState): Promise<boolean> => deserializePrefab(clipboardContent.trim())
 			.then((prefab) => {
 				const { editor } = getState();
 				const entities = prefab.map((entity) => deserializeEntity(entity as unknown as Record<string, unknown>));
@@ -66,8 +67,10 @@ export function pasteFromClipboard(clipboardContent: string) {
 				for (const entity of entities) translateEntityInPlace(entity, offset.x, offset.y);
 				dispatch(addEntities(entities));
 				dispatch(selectAndCleanEntities(entities.map((e) => e.id)));
+				return true;
 			})
 			.catch((err) => {
 				console.error('Couldn\'t paste prefab.', err);
+				return false;
 			});
 }

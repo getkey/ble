@@ -37,6 +37,13 @@ const Strip = styled.div`
 	border-radius: 4px;
 	&:focus-visible {
 		outline: 2px solid ${accent};
+		outline-offset: -2px;
+	}
+
+	/* a phone held sideways has the height for one line, which scrolls */
+	.sideways & {
+		flex: none;
+		flex-wrap: nowrap;
 	}
 `;
 
@@ -79,6 +86,10 @@ const Tile = styled.button<{ empty?: boolean }>`
 		height: 40px;
 	}
 	touch-action: none;
+	/* a finger moving along the line scrolls it; lifting the tile up or down first drags it */
+	.sideways & {
+		touch-action: pan-x;
+	}
 	&:focus-visible {
 		outline: 2px solid ${accent};
 		outline-offset: 1px;
@@ -165,9 +176,17 @@ const MagazineParam: FunctionComponent<Props> = ({ entityId, magazine }) => {
 
 	useEffect(() => {
 		if (focusIndex === null) return;
-		tiles.current[Math.min(focusIndex, magazine.length - 1)]?.focus();
+		// the strip itself when the last shot is gone, so that the keys keep going to it
+		(magazine.length === 0 ? strip.current : tiles.current[Math.min(focusIndex, magazine.length - 1)])?.focus();
 		setFocusIndex(null);
 	}, [focusIndex, magazine.length]);
+
+	// where the shots are on one scrolling line, keep the end in view while adding
+	const count = useRef(magazine.length);
+	useEffect(() => {
+		if (magazine.length > count.current) strip.current?.lastElementChild?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+		count.current = magazine.length;
+	}, [magazine.length]);
 
 	const set = (next: AmmoType[]): void => {
 		dispatch(setHoppiAmmo({ id: entityId, ammo: { magazine: next } }));
@@ -265,9 +284,10 @@ const MagazineParam: FunctionComponent<Props> = ({ entityId, magazine }) => {
 		if (ammo) {
 			ev.preventDefault();
 			append(ammo);
-		} else if (ev.key === 'Backspace' && ev.target === ev.currentTarget && magazine.length > 0) {
+		} else if (ev.key === 'Backspace' || ev.key === 'Delete') {
+			// also with no shot left: elsewhere in the editor these delete Hoppi
 			ev.preventDefault();
-			removeAt(magazine.length - 1);
+			if (ev.key === 'Backspace' && ev.target === ev.currentTarget && magazine.length > 0) removeAt(magazine.length - 1);
 		}
 	};
 
@@ -317,7 +337,10 @@ const MagazineParam: FunctionComponent<Props> = ({ entityId, magazine }) => {
 						tabIndex={-1}
 						aria-label={t('magazine_remove', { position: index + 1 })}
 						title={t('magazine_remove', { position: index + 1 })}
-						onClick={() => removeAt(index)}
+						onClick={() => {
+							removeAt(index);
+							setFocusIndex(index);
+						}}
 					>
 						<FontAwesomeIcon icon={faXmark} />
 					</Remove>

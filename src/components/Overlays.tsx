@@ -50,8 +50,6 @@ const Overlays: FunctionComponent = () => {
 	const { layout } = useLayout();
 	const drawing = useEditorSelector((state) => state.editor.draft !== null);
 	const hasSelection = useEditorSelector((state) => state.editor.selectionIds.length > 0);
-	// a new selection starts with More options closed
-	const firstSelected = useEditorSelector((state) => state.editor.selectionIds[0]);
 
 	return (
 		<Layer>
@@ -63,7 +61,7 @@ const Overlays: FunctionComponent = () => {
 			)}
 			{layout === 'desktop' && <GridControls />}
 			<Bottom className={layout}>
-				{drawing ? <DrawingBar /> : hasSelection && <SelectionBar key={firstSelected} />}
+				{drawing ? <DrawingBar /> : hasSelection && <SelectionBar />}
 				{layout === 'upright' && <MaterialPicker />}
 			</Bottom>
 		</Layer>

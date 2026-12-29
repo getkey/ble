@@ -95,7 +95,7 @@ const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 		dispatch(setTextCopy({ id: entityId, lang: code, text: ev.target.value }));
 	};
 
-	const { onFocus, onBlur } = useUndoGroupHandlers();
+	const undoGroup = useUndoGroupHandlers();
 
 	const unusedLanguages = ALL_LANGUAGE_CODES.filter((code) => params.copy[code] === undefined);
 	const languageToAdd = pickedLanguage !== null && params.copy[pickedLanguage] === undefined
@@ -146,8 +146,7 @@ const TextParam: FunctionComponent<Props> = ({ entityId, params }) => {
 							wrap="off"
 							value={copy}
 							onChange={(ev): void => onChangeText(ev, code)}
-							onFocus={onFocus}
-							onBlur={onBlur}
+							{...undoGroup}
 							minLength={1}
 						/>
 					</Copy>

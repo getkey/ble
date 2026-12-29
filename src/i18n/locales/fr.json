@@ -106,6 +106,7 @@
 	"toast_cannot_remove_vertex": "Suppression impossible : la forme deviendrait invalide. Supprimez plutôt la forme entière.",
 	"toast_clipboard_refused": "Le navigateur ne laisse pas l’éditeur utiliser le presse-papiers ici.",
 	"toast_copied": "Copié !",
+	"toast_nothing_to_paste": "Le presse-papiers ne contient rien d’un niveau.",
 	"toast_shape_invalid": "Cette forme n'est pas encore valide : son contour se croise ou ne peut pas être découpé en morceaux convexes. Ajoutez ou retirez des points (Retour arrière retire le dernier), ou appuyez encore sur Échap pour l'abandonner.",
 	"tool_block": "Bloc",
 	"tool_circle": "Cercle",

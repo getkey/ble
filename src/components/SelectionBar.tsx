@@ -41,8 +41,12 @@ const Options = styled.div`
 	max-height: 40vh;
 	overflow: auto;
 	display: flex;
-	align-items: center;
+	align-items: safe center;
 	gap: 6px;
+
+	.sideways & {
+		overflow: auto hidden;
+	}
 `;
 
 const Actions = styled.div`
@@ -102,7 +106,7 @@ const MainOption: FunctionComponent<{ selected: EditorEntity[]; ids: string[] }>
 	const entity = selected[0]!;
 	switch (entity.kind) {
 		case 'hoppi':
-			return <HoppiParam hoppi={entity} />;
+			return <HoppiParam key={entity.id} hoppi={entity} />;
 		case 'door':
 			return <DestinationParam key={entity.id} entityId={entity.id} destination={entity.params.destination} />;
 		case 'text':
@@ -122,6 +126,12 @@ const SelectionBar: FunctionComponent = () => {
 	const selectSeveral = useEditorSelector((state) => state.editor.selectSeveral);
 	const selecting = useEditorSelector((state) => !toolHasMaterial(state.editor.tool));
 	const [moreOpen, setMoreOpen] = useState(false);
+	// a new selection starts with More options closed
+	const [shownId, setShownId] = useState(selected[0]?.id);
+	if (selected[0]?.id !== shownId) {
+		setShownId(selected[0]?.id);
+		setMoreOpen(false);
+	}
 
 	const single = selected.length === 1 ? selected[0]! : null;
 	const isStatic = commonStatic(selected);

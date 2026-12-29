@@ -106,6 +106,7 @@
 	"toast_cannot_remove_vertex": "No se puede eliminar: la forma dejaría de ser válida. Elimina la forma completa.",
 	"toast_clipboard_refused": "El navegador no permite que el editor use el portapapeles aquí.",
 	"toast_copied": "¡Copiado!",
+	"toast_nothing_to_paste": "El portapapeles no contiene nada de un nivel.",
 	"toast_shape_invalid": "Esta forma aún no es válida: su contorno se cruza o no se puede dividir en piezas convexas. Añade o quita puntos (Retroceso quita el último) o pulsa Escape otra vez para descartarla.",
 	"tool_block": "Bloque",
 	"tool_circle": "Círculo",

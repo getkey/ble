@@ -106,6 +106,7 @@
 	"toast_cannot_remove_vertex": "Não é possível remover: a forma ficaria inválida. Exclua a forma inteira.",
 	"toast_clipboard_refused": "O navegador não deixa o editor usar a área de transferência aqui.",
 	"toast_copied": "Copiado!",
+	"toast_nothing_to_paste": "A área de transferência não tem nada de um nível.",
 	"toast_shape_invalid": "Esta forma ainda não é válida: o contorno se cruza ou não pode ser dividido em partes convexas. Adicione ou remova pontos (Backspace remove o último) ou pressione Esc novamente para descartá-la.",
 	"tool_block": "Bloco",
 	"tool_circle": "Círculo",

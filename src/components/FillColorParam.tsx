@@ -28,7 +28,7 @@ const FillColorParam: FunctionComponent<Props> = ({ entityId, fillColor }) => {
 		dispatch(setEntityFillColor({ id: entityId, fillColor: stringToHex(ev.target.value) }));
 	};
 
-	const { onFocus, onBlur } = useUndoGroupHandlers();
+	const undoGroup = useUndoGroupHandlers();
 
 	return (
 		<FieldRow>
@@ -37,8 +37,7 @@ const FillColorParam: FunctionComponent<Props> = ({ entityId, fillColor }) => {
 				type="color"
 				value={hexToString(fillColor)}
 				onChange={onChange}
-				onFocus={onFocus}
-				onBlur={onBlur}
+				{...undoGroup}
 			/>
 		</FieldRow>
 	);

@@ -44,6 +44,7 @@ type Props = {
 const Dialog: FunctionComponent<Props> = ({ title, onClose, children }) => {
 	const { t } = useTranslation();
 	const ref = useRef<HTMLDialogElement>(null);
+	const pressedBeside = useRef(false);
 	const titleId = useId();
 
 	useEffect(() => {
@@ -52,20 +53,31 @@ const Dialog: FunctionComponent<Props> = ({ title, onClose, children }) => {
 		if (dialog && !dialog.open) dialog.showModal();
 	}, []);
 
+	// `onClose` follows once it's closed: first the field being edited loses the focus, which finishes the edit, and
+	// the focus goes back to where it was
+	const close = (): void => ref.current?.close();
+
+	const isBeside = ({ clientX, clientY }: { clientX: number; clientY: number }): boolean => {
+		const { left, right, top, bottom } = ref.current!.getBoundingClientRect();
+		return clientX < left || clientX > right || clientY < top || clientY > bottom;
+	};
+
 	return (
 		<Frame
 			ref={ref}
 			aria-labelledby={titleId}
 			onClose={onClose}
 			onPointerDown={(ev) => {
-				if (ev.target !== ref.current) return;
-				const { left, right, top, bottom } = ref.current.getBoundingClientRect();
-				if (ev.clientX < left || ev.clientX > right || ev.clientY < top || ev.clientY > bottom) onClose();
+				pressedBeside.current = ev.target === ref.current && isBeside(ev);
+			}}
+			// once released, so that the press doesn't go on to what's behind
+			onClick={(ev) => {
+				if (pressedBeside.current && isBeside(ev)) close();
 			}}
 		>
 			<Heading>
 				<h2 id={titleId}>{title}</h2>
-				<IconButton type="button" aria-label={t('close')} title={t('close')} onClick={onClose}>
+				<IconButton type="button" aria-label={t('close')} title={t('close')} onClick={close}>
 					<Icon name="close" />
 				</IconButton>
 			</Heading>

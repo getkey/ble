@@ -106,6 +106,7 @@
 	"toast_cannot_remove_vertex": "Entfernen nicht möglich: Die Form würde ungültig. Lösche stattdessen die ganze Form.",
 	"toast_clipboard_refused": "Der Browser lässt den Editor hier nicht auf die Zwischenablage zugreifen.",
 	"toast_copied": "Kopiert!",
+	"toast_nothing_to_paste": "Die Zwischenablage enthält nichts aus einem Level.",
 	"toast_shape_invalid": "Diese Form ist noch nicht gültig: Ihr Umriss kreuzt sich oder lässt sich nicht in konvexe Teile zerlegen. Füge Punkte hinzu oder entferne welche (Rücktaste entfernt den letzten), oder drücke erneut Esc, um sie zu verwerfen.",
 	"tool_block": "Block",
 	"tool_circle": "Kreis",

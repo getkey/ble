@@ -32,6 +32,7 @@ import {
 	type EditorSliceState,
 } from '../store/editorSlice';
 import {
+	entityAsAabb,
 	entityAsSat,
 	isPolygonEntity,
 	selectionAsAabb,
@@ -121,10 +122,14 @@ function ignoresShortcuts(target: EventTarget | null): boolean {
 	return target.closest('.ble-editor') === null;
 }
 
+function activatedByEnter(target: EventTarget | null): boolean {
+	return target instanceof Element && target.closest('button, a[href], [role="button"], [role="menuitem"]') !== null;
+}
+
 /** Space activates a focused button, link, menu item or choice: it mustn't also switch to pan */
 function activatedBySpace(target: EventTarget | null): boolean {
 	if (target instanceof HTMLInputElement) return !(target.type === 'range' || (target.type === 'radio' && target.checked));
-	return target instanceof Element && target.closest('button, a[href], [role="button"], [role="menuitem"]') !== null;
+	return activatedByEnter(target);
 }
 
 /** An open menu or dialog has the keyboard */
@@ -150,14 +155,17 @@ function followPan(store: EditorStore, start: ScreenPoint): (ev: ScreenPoint) =>
 	};
 }
 
-/** The handle a finger takes among those of the selected shapes, `pressedId` being the object right under it */
+/**
+ * The handle a finger takes among those of the selected shapes, `pressedId` being the object right under it. With a
+ * tool that draws, the next grid cell has to stay free for the next shape.
+ */
 function handleUnderFinger(state: EditorRootState, point: IPoint, pressedId: string | undefined): Corner | null {
-	const reach = TOUCH_CORNER_DISTANCE / state.editor.scale;
-	const shapes = cornersOf(selectSelectedEntities(state));
-	const corner = nearestCorner(shapes, point, reach);
-	if (!corner || corner.entityId !== pressedId) return corner;
-	const { vertices } = shapes.find(({ entityId }) => entityId === pressedId)!;
-	return corner.distance <= reachInside(vertices, reach) ? corner : null;
+	const { scale, tool, gridCellSize } = state.editor;
+	const pressed = pressedId === undefined ? undefined : selectLevel(state).entities.find((e) => e.id === pressedId);
+	let reach = TOUCH_CORNER_DISTANCE / scale;
+	if (pressed) reach = reachInside(entityAsAabb(pressed), reach);
+	else if (tool !== Tool.select && gridCellSize > 0) reach = reachInside({ w: gridCellSize, h: gridCellSize }, reach);
+	return nearestCorner(cornersOf(selectSelectedEntities(state)), point, reach);
 }
 
 /** The corner a finger at `point` means while drawing: one within reach, unless the grid has a nearer point */
@@ -390,6 +398,8 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 
 		const onDelete = (): void => {
 			if (isDragging(store)) return;
+			// a slider may have the focus: this is a step of its own
+			store.dispatch(stopUndoGroup());
 			const { editor } = store.getState();
 			if (editor.mode === EditorMode.addVertex) {
 				// undo the last drawn point, keep drawing
@@ -418,6 +428,13 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 			if (ev.key === 'Escape') {
 				ev.preventDefault();
 				onEscape();
+				return;
+			}
+			if (ev.key === 'Enter') {
+				// also right after picking a material; a focused button clicks itself
+				if (store.getState().editor.mode !== EditorMode.addVertex || activatedByEnter(ev.target)) return;
+				ev.preventDefault();
+				store.dispatch(finishDrawing());
 				return;
 			}
 			if (ev.key === 'Backspace' || ev.key === 'Delete') {
@@ -466,22 +483,24 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 		const onBlur = () => releaseSpace();
 
 		const onCopy = (ev: ClipboardEvent) => {
-			if (ignoresShortcuts(ev.target)) return;
+			if (ignoresShortcuts(ev.target) || inPopup(ev.target)) return;
 			if (store.getState().editor.selectionIds.length > 0) {
 				store.dispatch(copySelection());
 			}
 		};
 
 		const onCut = (ev: ClipboardEvent) => {
-			if (ignoresShortcuts(ev.target) || isDragging(store)) return;
+			if (ignoresShortcuts(ev.target) || inPopup(ev.target) || isDragging(store)) return;
 			if (store.getState().editor.selectionIds.length > 0) {
+				store.dispatch(stopUndoGroup());
 				store.dispatch(cutSelection());
 			}
 		};
 
 		const onPaste = (ev: ClipboardEvent) => {
-			if (ignoresShortcuts(ev.target)) return;
+			if (ignoresShortcuts(ev.target) || inPopup(ev.target)) return;
 			if (!ev.clipboardData) return;
+			store.dispatch(stopUndoGroup());
 			Array.from(ev.clipboardData.items)
 				.filter(({ type }) => type === 'text/plain')
 				.forEach((item) => {
@@ -505,6 +524,7 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 			window.removeEventListener('copy', onCopy);
 			window.removeEventListener('cut', onCut);
 			window.removeEventListener('paste', onPaste);
+			releaseSpace();
 		};
 	}, [store]);
 }
@@ -710,6 +730,8 @@ function pressWithDrawingTool(store: EditorStore, press: Press, pressed: Hit | n
 			},
 			onClick: () => {
 				if (!drawsShape) clickPlaces();
+				// a finger beside the shape, near its corner: a tap is for the cell it's in
+				else if (pressed?.entityId !== entityId) store.dispatch(addShape(toWorld(store.getState().editor, press), null));
 				else if (vertexId !== undefined) selectCorner(store, entityId, vertexId);
 				else clearCorners(store);
 			},
@@ -730,12 +752,14 @@ function pressWithDrawingTool(store: EditorStore, press: Press, pressed: Hit | n
 
 /** Select, with a mouse or pen: a press selects at once, and drags what it selected */
 function pressWithMouse(store: EditorStore, press: Press, hit: Hit | null, isDoubleClick: () => boolean): void {
+	const { selectSeveral } = store.getState().editor;
+	const additive = press.additive || selectSeveral;
 	const entity = hit && selectLevel(store.getState()).entities.find((e) => e.id === hit.entityId);
 	if (!hit || !entity) {
 		followPress(store, press, {
-			...selectArea(store, press, isAdditive),
+			...selectArea(store, press, (ev) => selectSeveral || isAdditive(ev)),
 			onClick: (ev) => {
-				if (!isAdditive(ev)) store.dispatch(selectAndCleanEntities([]));
+				if (!selectSeveral && !isAdditive(ev)) store.dispatch(selectAndCleanEntities([]));
 			},
 		});
 		return;
@@ -743,24 +767,24 @@ function pressWithMouse(store: EditorStore, press: Press, hit: Hit | null, isDou
 
 	const { vertexId } = hit;
 	if (vertexId !== undefined) {
-		if (press.additive) toggleCorner(store, entity.id, vertexId);
+		if (additive) toggleCorner(store, entity.id, vertexId);
 		else selectCorner(store, entity.id, vertexId);
 		followPress(store, press, moveCorners(store, entity.id, vertexId));
 		return;
 	}
 
 	// double click on a shape: draw more corners into it
-	if (!press.additive && isPolygonEntity(entity) && isDoubleClick()) {
+	if (!additive && isPolygonEntity(entity) && isDoubleClick()) {
 		store.dispatch(startEditingPolygon(entity.id, toWorld(store.getState().editor, press)));
 		return;
 	}
 	const wasSelected = store.getState().editor.selectionIds.includes(entity.id);
-	if (press.additive) toggleEntity(store, entity);
+	if (additive) toggleEntity(store, entity);
 	else if (!wasSelected) store.dispatch(selectAndCleanEntities([entity.id]));
 	followPress(store, press, {
 		...moveSelection(store, press),
 		onClick: () => {
-			if (wasSelected && !press.additive) clearCorners(store);
+			if (wasSelected && !additive) clearCorners(store);
 		},
 	});
 }

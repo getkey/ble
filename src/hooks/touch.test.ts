@@ -15,9 +15,8 @@ test('the nearest corner within reach wins, over all shapes', () => {
 });
 
 test('inside a small shape, its corners leave the middle free', () => {
-	const square = (size: number) => [[0, 0], [size, 0], [size, size], [0, size]].map(([x, y], i) => ({ id: String(i), x: x!, y: y! }));
-	expect(reachInside(square(300), 22)).toBe(22);
-	expect(reachInside(square(30), 22)).toBe(9);
+	expect(reachInside({ w: 300, h: 300 }, 22)).toBe(22);
+	expect(reachInside({ w: 300, h: 30 }, 22)).toBe(9);
 });
 
 test('letters pick tools, wherever they are on the keyboard', () => {

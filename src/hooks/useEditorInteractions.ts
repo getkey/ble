@@ -15,16 +15,21 @@ import {
 	endSelectionBox,
 	removeFromSelection,
 	removeVertexFromSelection,
+	restoreMode,
 	screenToWorld,
+	setDrawBox,
 	setDrawCursor,
 	setMode,
 	setPanning,
 	setPosition,
 	setScreenSize,
+	setSelection,
+	setTool,
 	setVertexSelection,
 	startSelectionBox,
 	updateSelectionBox,
 	zoomBy,
+	type EditorSliceState,
 } from '../store/editorSlice';
 import {
 	entityAsSat,
@@ -33,6 +38,7 @@ import {
 	selectionBoxAsSat,
 } from '../store/geometry';
 import {
+	addShape,
 	copySelection,
 	createEntityAt,
 	cutSelection,
@@ -40,13 +46,17 @@ import {
 	editorUndo,
 	finishDrawing,
 	pasteFromClipboard,
+	pickTool,
 	placeVertexAt,
 	removeLastDrawnVertex,
-	startEditingPolygon,
 	removeVerticesChecked,
+	selectAll,
 	selectAndCleanEntities,
 	selectLevel,
 	selectSelectedEntities,
+	startEditingPolygon,
+	type EditorRootState,
+	type EditorStore,
 } from '../store/index';
 import {
 	mergeRedundantVertices,
@@ -56,10 +66,14 @@ import {
 	startUndoGroup,
 	stopUndoGroup,
 } from '../store/levelSlice';
+import type { EditorEntity } from '../store/types';
 import { EditorMode } from '../types/editor';
-import { isShortcut } from '../utils/event';
+import type IPoint from '../types/point';
+import { Tool, toolHasMaterial } from '../types/tool';
+import { isAdditive, isShortcut } from '../utils/event';
 import { snapBoxToGrid, snapToGrid } from '../utils/geom';
 import { cancelDrag, isDragging, startDrag } from './dragTracker';
+import { cornersOf, nearestCorner, reachInside, toolForKey, type Corner } from './touch';
 import { useEditorStore } from './useEditorStore';
 
 const DOUBLE_CLICK_MS = 400;
@@ -75,14 +89,25 @@ const DOUBLE_CLICK_DISTANCE = 6; // screen pixels
 /** + and - zoom by this factor around the view centre (in then out comes back to the same zoom) */
 const KEY_ZOOM_STEP = 1.2;
 
+/** Moving less than this (screen pixels) is still a click, or a tap */
+const CLICK_DISTANCE = 4;
+const TAP_DISTANCE = 8;
+/** Two taps this close are a double tap: fingers land less precisely than a mouse */
+const DOUBLE_TAP_DISTANCE = 24;
+/** How far from a corner a finger still takes it */
+const TOUCH_CORNER_DISTANCE = 22;
+
 function isAddMode(mode: EditorMode): boolean {
 	return mode === EditorMode.addBlock || mode === EditorMode.addVertex;
 }
 
+/** Input types that take no typing: letters and Delete aren't for them */
+const NOT_TYPED = new Set(['radio', 'checkbox', 'button', 'range', 'color', 'file', 'submit', 'reset']);
+
 function isEditableTarget(target: EventTarget | null): boolean {
+	if (target instanceof HTMLInputElement) return !NOT_TYPED.has(target.type);
 	if (!(target instanceof HTMLElement)) return false;
-	const tag = target.tagName;
-	return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+	return target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable;
 }
 
 /**
@@ -95,9 +120,69 @@ function ignoresShortcuts(target: EventTarget | null): boolean {
 	return target.closest('.ble-editor') === null;
 }
 
-/** Space activates a focused button, link or menu item: it mustn't also switch to pan */
+/** Space activates a focused button, link, menu item or choice: it mustn't also switch to pan */
 function activatedBySpace(target: EventTarget | null): boolean {
+	if (target instanceof HTMLInputElement) return !(target.type === 'range' || (target.type === 'radio' && target.checked));
 	return target instanceof Element && target.closest('button, a[href], [role="button"], [role="menuitem"]') !== null;
+}
+
+/** An open menu or dialog has the keyboard */
+function inPopup(target: EventTarget | null): boolean {
+	return target instanceof Element && target.closest('dialog, [role="menu"]') !== null;
+}
+
+type ScreenPoint = { clientX: number; clientY: number };
+
+function toWorld(editor: EditorSliceState, { clientX, clientY }: ScreenPoint): IPoint {
+	return screenToWorld(editor, { x: clientX - editor.renderZone.x, y: clientY - editor.renderZone.y });
+}
+
+/** Moves the view with the pointer, from where it was at `start` */
+function followPan(store: EditorStore, start: ScreenPoint): (ev: ScreenPoint) => void {
+	const pivot = store.getState().editor.position;
+	return (ev) => {
+		const { scale } = store.getState().editor;
+		store.dispatch(setPosition({
+			x: pivot.x + (start.clientX - ev.clientX) / scale,
+			y: pivot.y + (start.clientY - ev.clientY) / scale,
+		}));
+	};
+}
+
+/** The handle a finger takes among those of the selected shapes, `pressedId` being the object right under it */
+function handleUnderFinger(state: EditorRootState, point: IPoint, pressedId: string | undefined): Corner | null {
+	const reach = TOUCH_CORNER_DISTANCE / state.editor.scale;
+	const shapes = cornersOf(selectSelectedEntities(state));
+	const corner = nearestCorner(shapes, point, reach);
+	if (!corner || corner.entityId !== pressedId) return corner;
+	const { vertices } = shapes.find(({ entityId }) => entityId === pressedId)!;
+	return corner.distance <= reachInside(vertices, reach) ? corner : null;
+}
+
+/** The corner a finger at `point` means while drawing: one within reach, unless the grid has a nearer point */
+function cornerUnderFinger(editor: EditorSliceState, shapes: ReturnType<typeof cornersOf>, point: IPoint): Corner | null {
+	const corner = nearestCorner(shapes, point, TOUCH_CORNER_DISTANCE / editor.scale);
+	if (!corner || editor.gridCellSize <= 0) return corner;
+	const snapped = snapToGrid(point, editor.gridCellSize);
+	return corner.distance > Math.hypot(snapped.x - point.x, snapped.y - point.y) ? null : corner;
+}
+
+/**
+ * Where a corner or object lands when placed at the pointer: on the grid, except that a finger near an existing corner
+ * means that corner (a mouse has to be on it, see pressWithDrawingTool).
+ */
+function placementPoint(store: EditorStore, ev: ScreenPoint & { pointerType: string }): IPoint {
+	const state = store.getState();
+	const { editor } = state;
+	const point = toWorld(editor, ev);
+	if (ev.pointerType === 'touch' && (editor.tool === Tool.shape || editor.draft)) {
+		const { draft } = editor;
+		const shapes = cornersOf(selectLevel(state).entities.filter((entity) => entity.id !== draft?.entityId));
+		if (draft) shapes.push({ entityId: draft.entityId, vertices: draft.vertices });
+		const corner = cornerUnderFinger(editor, shapes, point);
+		if (corner) return { x: corner.vertex.x, y: corner.vertex.y };
+	}
+	return snapToGrid(point, editor.gridCellSize);
 }
 
 /**
@@ -153,25 +238,15 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 				// on Windows middle-click is for multidirectional scroll
 				ev.preventDefault();
 			}
-			const { editor } = store.getState();
-			if (!isMiddle && editor.mode !== EditorMode.pan) return;
+			const { mode } = store.getState().editor;
+			if (!isMiddle && mode !== EditorMode.pan) return;
 			if (isDragging(store)) return;
 
-			const start = { x: ev.clientX, y: ev.clientY };
-			const pivot = { ...editor.position };
-			const oldMode = editor.mode;
-
 			const started = startDrag(store, ev.pointerId, {
-				onMove: (moveEv) => {
-					const { scale } = store.getState().editor;
-					const nextX = pivot.x + (start.x - moveEv.clientX) * (1 / scale);
-					const nextY = pivot.y + (start.y - moveEv.clientY) * (1 / scale);
-					store.dispatch(setPosition({ x: nextX, y: nextY }));
-				},
+				onMove: followPan(store, ev),
 				onEnd: () => {
-					// already in pan mode (the Pan tool, or Space held: its keyup restores the mode, maybe before
-					// this pointerup): leave the mode alone, or a released Space would leave the editor stuck in pan
-					if (oldMode !== EditorMode.pan) store.dispatch(setMode(oldMode));
+					// already in pan mode: Space is held, and its keyup restores the mode, maybe before this pointerup
+					if (mode !== EditorMode.pan) store.dispatch(restoreMode());
 					store.dispatch(setPanning(false));
 				},
 			});
@@ -192,6 +267,7 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 			if (touches.size !== 2) return;
 			// the first finger's drag (moving a shape, a selection box) gives way to the gesture
 			cancelDrag(store);
+			store.dispatch(setDrawCursor(null));
 			const ids = [...touches.keys()];
 			const gesture = () => {
 				const [a, b] = ids.map((id) => touches.get(id)!);
@@ -225,17 +301,13 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 		const onCanvasKeyDown = (ev: KeyboardEvent) => {
 			const { editor } = store.getState();
 
-			if (ev.key === 'Enter' || ev.key === 'Escape') {
+			if (ev.key === 'Enter') {
 				if (editor.mode === EditorMode.addVertex) {
 					ev.preventDefault();
-					// a second Escape after a refused finish discards the drawing
-					store.dispatch(finishDrawing({ discard: ev.key === 'Escape' && editor.draft?.discardArmed === true }));
-				} else if (editor.mode === EditorMode.addBlock) {
+					store.dispatch(finishDrawing());
+				} else if (editor.mode === EditorMode.addBlock && !isDragging(store)) {
 					ev.preventDefault();
-					store.dispatch(setMode(EditorMode.select));
-				} else if (ev.key === 'Escape' && editor.mode === EditorMode.select && !isDragging(store)) {
-					ev.preventDefault();
-					store.dispatch(selectAndCleanEntities([]));
+					store.dispatch(setTool(Tool.select));
 				}
 				return;
 			}
@@ -243,28 +315,12 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 			// arrow keys move the selection by a grid cell (a pixel without a grid, or with Alt)
 			const arrow = ARROW_DIRECTIONS[ev.key];
 			if (arrow) {
-				if (editor.mode !== EditorMode.select || editor.selectionIds.length === 0 || isDragging(store)) return;
+				if (editor.draft || editor.selectionIds.length === 0 || isDragging(store)) return;
 				ev.preventDefault();
 				const step = ev.altKey || editor.gridCellSize <= 0 ? 1 : editor.gridCellSize;
 				// in visual directions: ← is left in Arabic too, the level isn't mirrored
 				store.dispatch(moveEntities({ ids: editor.selectionIds, dx: arrow.x * step, dy: arrow.y * step }));
-				return;
 			}
-
-			if (ev.key !== 'Backspace' && ev.key !== 'Delete') return;
-			ev.preventDefault();
-			if (isDragging(store)) return;
-			if (editor.mode === EditorMode.addVertex) {
-				// undo the last drawn point, keep drawing
-				store.dispatch(removeLastDrawnVertex());
-				return;
-			}
-			if (editor.vertexSelectionIds.length > 0) {
-				store.dispatch(removeVerticesChecked(editor.vertexSelectionIds));
-			} else if (editor.selectionIds.length > 0) {
-				store.dispatch(removeEntities(editor.selectionIds));
-			}
-			store.dispatch(setMode(EditorMode.select));
 		};
 
 		// grid-snapped pointer position for the placement preview
@@ -274,11 +330,9 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 				if (editor.drawCursor !== null) store.dispatch(setDrawCursor(null));
 				return;
 			}
-			const posInWorld = screenToWorld(editor, {
-				x: ev.clientX - editor.renderZone.x,
-				y: ev.clientY - editor.renderZone.y,
-			});
-			store.dispatch(setDrawCursor(snapToGrid(posInWorld, editor.gridCellSize)));
+			// a pinch isn't placing anything
+			if (ev.pointerType === 'touch' && touches.size > 1) return;
+			store.dispatch(setDrawCursor(placementPoint(store, ev)));
 		};
 		const onCanvasPointerLeave = () => {
 			if (store.getState().editor.drawCursor !== null) store.dispatch(setDrawCursor(null));
@@ -311,20 +365,61 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 		};
 	}, [canvas, store]);
 
-	// Global document/window shortcuts: Space pan, Ctrl/Cmd+Z undo/redo, Ctrl/Cmd+A select all, copy/cut/paste
+	// Global document/window shortcuts: Space pan, Escape, Delete, letters for the tools, Ctrl/Cmd+Z undo/redo, Ctrl/Cmd+A select all, copy/cut/paste
 	useEffect(() => {
-		let spaceOldMode: EditorMode | null = null;
+		let spaceHeld = false;
+
+		/** Escape goes back one step: the drawing, the tool, the selection */
+		const onEscape = (): void => {
+			const { editor } = store.getState();
+			if (isDragging(store)) {
+				// a block, circle or area being dragged out: give it up
+				if (editor.drawBox || editor.selectionBox) cancelDrag(store);
+			} else if (editor.mode === EditorMode.addVertex) {
+				// a second Escape after a refused finish discards the drawing
+				store.dispatch(finishDrawing({ discard: editor.draft?.discardArmed === true }));
+			} else if (editor.mode === EditorMode.addBlock) {
+				store.dispatch(setTool(Tool.select));
+			} else if (editor.mode === EditorMode.select) {
+				store.dispatch(selectAndCleanEntities([]));
+			}
+		};
+
+		const onDelete = (): void => {
+			if (isDragging(store)) return;
+			const { editor } = store.getState();
+			if (editor.mode === EditorMode.addVertex) {
+				// undo the last drawn point, keep drawing
+				store.dispatch(removeLastDrawnVertex());
+			} else if (editor.vertexSelectionIds.length > 0) {
+				store.dispatch(removeVerticesChecked(editor.vertexSelectionIds));
+			} else if (editor.selectionIds.length > 0) {
+				store.dispatch(removeEntities(editor.selectionIds));
+			}
+		};
 
 		const onKeyDown = (ev: KeyboardEvent) => {
-			if (ignoresShortcuts(ev.target)) return;
+			if (ev.defaultPrevented || ignoresShortcuts(ev.target) || inPopup(ev.target)) return;
 
 			if (ev.key === ' ') {
 				if (activatedBySpace(ev.target)) return;
 				ev.preventDefault();
-				if (spaceOldMode === null) {
-					spaceOldMode = store.getState().editor.mode;
+				// in the middle of a drag, only once that's over (the key repeats while it's held)
+				if (!spaceHeld && !isDragging(store)) {
+					spaceHeld = true;
 					store.dispatch(setMode(EditorMode.pan));
 				}
+				return;
+			}
+
+			if (ev.key === 'Escape') {
+				ev.preventDefault();
+				onEscape();
+				return;
+			}
+			if (ev.key === 'Backspace' || ev.key === 'Delete') {
+				ev.preventDefault();
+				onDelete();
 				return;
 			}
 
@@ -345,16 +440,21 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 
 			if (ev.code === 'KeyA' && isShortcut(ev)) {
 				ev.preventDefault();
-				const entities = selectLevel(store.getState()).entities;
-				store.dispatch(addToSelection(entities.map((e) => e.id)));
+				if (!isDragging(store)) store.dispatch(selectAll());
+				return;
 			}
+
+			if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.repeat || spaceHeld || isDragging(store)) return;
+			const tool = toolForKey(ev);
+			if (tool === null) return;
+			ev.preventDefault();
+			store.dispatch(pickTool(tool));
 		};
 
 		const releaseSpace = () => {
-			if (spaceOldMode === null) return;
-			const restore = spaceOldMode;
-			spaceOldMode = null;
-			store.dispatch(setMode(restore));
+			if (!spaceHeld) return;
+			spaceHeld = false;
+			store.dispatch(restoreMode());
 		};
 		const onKeyUp = (ev: KeyboardEvent) => {
 			if (ev.key === ' ') releaseSpace();
@@ -406,253 +506,376 @@ export function useEditorInteractions(canvas: HTMLCanvasElement | null): void {
 	}, [store]);
 }
 
-/**
- * Returns stable Pixi pointerdown handlers for entities, vertices, and the grid background.
- */
-export function useCanvasPointerHandlers() {
-	const store = useEditorStore();
-	const lastEntityDown = useRef<{ entityId: string; time: number; x: number; y: number } | null>(null);
+type Hit = {
+	entityId: string;
+	/** pressed on this corner of it */
+	vertexId?: string;
+};
 
-	/** Add-mode click at a world position (snapped to the grid unless `exactPos` is given). Returns false if not in an add mode. */
-	const placeAt = useCallback((ev: FederatedPointerEvent, exactPos?: { x: number; y: number }): boolean => {
-		const { editor } = store.getState();
-		if (!isAddMode(editor.mode)) return false;
-		if (ev.button !== 0 && ev.pointerType !== 'touch') return true;
-		const pos = exactPos ?? snapToGrid(
-			screenToWorld(editor, { x: ev.global.x, y: ev.global.y }),
-			editor.gridCellSize,
-		);
-		if (editor.mode === EditorMode.addBlock) {
-			store.dispatch(createEntityAt(pos));
-		} else {
-			store.dispatch(placeVertexAt(pos));
-		}
-		return true;
-	}, [store]);
+/** The pointer that was pressed, in the page's pixels */
+type Press = ScreenPoint & { pointerId: number; pointerType: string; button: number; additive: boolean };
 
-	const onEntityPointerDown = useCallback((entityId: string, ev: FederatedPointerEvent) => {
-		if (ev.pointerType === 'mouse' && ev.button === 1) return;
-		// a second finger is for the pinch / two-finger pan, not for placing or selecting
-		if (!ev.isPrimary) return;
-		// another finger while dragging
-		if (isDragging(store)) return;
-		const { editor } = store.getState();
-		if (isAddMode(editor.mode)) {
-			// clicking on a shape (e.g. inside the one being drawn) places a point like clicking the background
-			ev.stopPropagation();
-			placeAt(ev);
-			return;
-		}
-		if (editor.mode !== EditorMode.select) return;
+type PressHandlers = {
+	/** it moved further than a click does (called before the first onMove) */
+	onDragStart?: () => void;
+	onMove?: (ev: PointerEvent) => void;
+	/** a drag ended; null when it was cancelled */
+	onDragEnd?: (ev: PointerEvent | null) => void;
+	/** released where it was pressed */
+	onClick?: (ev: PointerEvent) => void;
+};
 
-		ev.stopPropagation();
-
-		const entities = selectLevel(store.getState()).entities;
-		const entity = entities.find((e) => e.id === entityId);
-		if (!entity) return;
-
-		// double click on a polygon: edit its vertices
-		const now = performance.now();
-		const clientPos = { x: ev.global.x + editor.renderZone.x, y: ev.global.y + editor.renderZone.y };
-		const last = lastEntityDown.current;
-		lastEntityDown.current = { entityId, time: now, ...clientPos };
-		if (
-			isPolygonEntity(entity) && !isShortcut(ev) && last?.entityId === entityId
-			&& now - last.time < DOUBLE_CLICK_MS
-			&& Math.hypot(clientPos.x - last.x, clientPos.y - last.y) < DOUBLE_CLICK_DISTANCE
-		) {
-			lastEntityDown.current = null;
-			store.dispatch(startEditingPolygon(entityId, screenToWorld(editor, { x: ev.global.x, y: ev.global.y })));
-			return;
-		}
-
-		// Selection update
-		if (isShortcut(ev)) {
-			if (editor.selectionIds.includes(entityId)) {
-				const vertexIds = isPolygonEntity(entity) ? entity.params.vertices.map((v) => v.id) : undefined;
-				store.dispatch(removeFromSelection({ entityId, vertexIds }));
-			} else {
-				store.dispatch(addToSelection([entityId]));
+/** Follows a press that is a click or a drag depending on how far it goes */
+function followPress(store: EditorStore, press: Press, handlers: PressHandlers): void {
+	const threshold = press.pointerType === 'touch' ? TAP_DISTANCE : CLICK_DISTANCE;
+	let dragging = false;
+	startDrag(store, press.pointerId, {
+		onMove: (ev) => {
+			if (!dragging) {
+				if (Math.hypot(ev.clientX - press.clientX, ev.clientY - press.clientY) < threshold) return;
+				dragging = true;
+				handlers.onDragStart?.();
 			}
-		} else if (!editor.selectionIds.includes(entityId)) {
-			store.dispatch(selectAndCleanEntities([entityId]));
-		}
+			handlers.onMove?.(ev);
+		},
+		onEnd: (ev) => {
+			if (dragging) handlers.onDragEnd?.(ev);
+			else if (ev) handlers.onClick?.(ev);
+		},
+	});
+}
 
-		// Drag selected entities
-		let prev = new Vector(
-			ev.global.x + editor.renderZone.x,
-			ev.global.y + editor.renderZone.y,
-		);
-		let acc = new Vector(0, 0);
-
-		const onMove = (moveEv: PointerEvent) => {
-			const curr = new Vector(moveEv.clientX, moveEv.clientY);
+/** Moves the selected objects along with the pointer, keeping the selection's box on the grid */
+function moveSelection(store: EditorStore, start: ScreenPoint): PressHandlers {
+	let prev = new Vector(start.clientX, start.clientY);
+	let acc = new Vector(0, 0);
+	return {
+		onDragStart: () => store.dispatch(startUndoGroup()),
+		onMove: (ev) => {
+			const curr = new Vector(ev.clientX, ev.clientY);
 			const rawDelta = curr.clone().sub(prev);
 			prev = curr;
 			if (rawDelta.len2() === 0) return;
 
 			const state = store.getState();
-			const selected = selectSelectedEntities(state);
-			const aabb = selectionAsAabb(selected);
+			const aabb = selectionAsAabb(selectSelectedEntities(state));
 			if (!aabb) return;
 
-			const scaledDelta = rawDelta.scale(1 / state.editor.scale);
-			const totalDelta = acc.clone().add(scaledDelta);
-
+			const totalDelta = acc.clone().add(rawDelta.scale(1 / state.editor.scale));
 			const displacement = snapBoxToGrid(
-				new Box(
-					aabb.pos.clone().add(totalDelta),
-					aabb.w,
-					aabb.h,
-				),
+				new Box(aabb.pos.clone().add(totalDelta), aabb.w, aabb.h),
 				state.editor.gridCellSize,
 			);
-
 			store.dispatch(moveEntities({
 				ids: state.editor.selectionIds,
 				dx: totalDelta.x + displacement.x,
 				dy: totalDelta.y + displacement.y,
 			}));
-
 			acc = displacement.reverse();
-		};
+		},
+		onDragEnd: () => store.dispatch(stopUndoGroup()),
+	};
+}
 
-		if (startDrag(store, ev.pointerId, { onMove, onEnd: () => store.dispatch(stopUndoGroup()) })) {
-			store.dispatch(startUndoGroup());
-		}
-	}, [store, placeAt]);
-
-	const onVertexPointerDown = useCallback((entityId: string, vertexId: string, ev: FederatedPointerEvent) => {
-		if (ev.pointerType === 'mouse' && ev.button === 1) return;
-		// a second finger is for the pinch / two-finger pan, not for placing or selecting
-		if (!ev.isPrimary) return;
-		if (isDragging(store)) return;
-		const { editor } = store.getState();
-		if (isAddMode(editor.mode)) {
-			// on the drawn polygon: first vertex closes it, another one becomes the anchor;
-			// on another polygon: places a point exactly on that vertex
-			ev.stopPropagation();
-			const { draft } = store.getState().editor;
-			const entity = selectLevel(store.getState()).entities.find((e) => e.id === entityId);
-			const vertex = draft?.vertices.find((v) => v.id === vertexId)
-				?? (entity && isPolygonEntity(entity) ? entity.params.vertices.find((v) => v.id === vertexId) : undefined);
-			placeAt(ev, vertex ? { x: vertex.x, y: vertex.y } : undefined);
-			return;
-		}
-		if (editor.mode !== EditorMode.select) return;
-
-		ev.stopPropagation();
-
-		if (isShortcut(ev)) {
-			if (editor.vertexSelectionIds.includes(vertexId)) {
-				store.dispatch(removeVertexFromSelection(vertexId));
-			} else {
-				store.dispatch(addVertexToSelection({ entityId, vertexId }));
-			}
-		} else if (!editor.vertexSelectionIds.includes(vertexId)) {
-			store.dispatch(setVertexSelection({ entityIds: [entityId], vertexIds: [vertexId] }));
-		}
-
-		const onMove = (moveEv: PointerEvent) => {
-			const state = store.getState();
-			const pos = {
-				x: moveEv.clientX - state.editor.renderZone.x,
-				y: moveEv.clientY - state.editor.renderZone.y,
-			};
-			const posInWorld = screenToWorld(state.editor, pos);
-			const snappedPos = snapToGrid(posInWorld, state.editor.gridCellSize);
-
+/** Moves the corner `vertexId` along with the pointer, on the grid, and the other selected corners with it */
+function moveCorners(store: EditorStore, entityId: string, vertexId: string): PressHandlers {
+	return {
+		onDragStart: () => store.dispatch(startUndoGroup()),
+		onMove: (ev) => {
+			const { editor } = store.getState();
 			store.dispatch(moveVertices({
 				primaryId: vertexId,
-				primaryPos: snappedPos,
-				otherIds: state.editor.vertexSelectionIds,
+				primaryPos: snapToGrid(toWorld(editor, ev), editor.gridCellSize),
+				otherIds: editor.vertexSelectionIds,
 			}));
-		};
-
-		const onEnd = () => {
+		},
+		onDragEnd: () => {
 			const state = store.getState();
-			const selectedVertices = new Set(state.editor.vertexSelectionIds);
-			selectedVertices.add(vertexId);
+			const moved = new Set(state.editor.vertexSelectionIds).add(vertexId);
 			const touchedIds = selectLevel(state).entities
-				.filter((e) => isPolygonEntity(e) && e.params.vertices.some((v) => selectedVertices.has(v.id)))
+				.filter((e) => isPolygonEntity(e) && e.params.vertices.some((v) => moved.has(v.id)))
 				.map((e) => e.id);
 			store.dispatch(mergeRedundantVertices({
 				entityIds: touchedIds.length > 0 ? touchedIds : [entityId],
-				protectedIds: [...selectedVertices],
+				protectedIds: [...moved],
 			}));
 			store.dispatch(stopUndoGroup());
-		};
+		},
+	};
+}
 
-		if (startDrag(store, ev.pointerId, { onMove, onEnd })) {
-			store.dispatch(startUndoGroup());
+function entitiesInSelectionBox(store: EditorStore): string[] {
+	const state = store.getState();
+	const box = selectionBoxAsSat(state.editor.selectionBox);
+	if (!box) return [];
+	return selectLevel(state).entities
+		.filter((entity) => {
+			const shape = entityAsSat(entity);
+			if (shape.kind === 'circle') {
+				return box instanceof Vector ? pointInCircle(box, shape.circle) : testPolygonCircle(box, shape.circle);
+			}
+			return shape.polygons.some((polygon) => (
+				box instanceof Vector ? pointInPolygon(box, polygon) : testPolygonPolygon(box, polygon)
+			));
+		})
+		.map((entity) => entity.id);
+}
+
+/** Drags out an area; what it touches becomes the selection, or joins it */
+function selectArea(store: EditorStore, start: ScreenPoint, isAdding: (ev: PointerEvent) => boolean): PressHandlers {
+	return {
+		onDragStart: () => store.dispatch(startSelectionBox(toWorld(store.getState().editor, start))),
+		onMove: (ev) => store.dispatch(updateSelectionBox(toWorld(store.getState().editor, ev))),
+		onDragEnd: (ev) => {
+			// cancelled (a second finger, the editor closed): selects nothing
+			if (ev) {
+				const ids = entitiesInSelectionBox(store);
+				store.dispatch(isAdding(ev) ? addToSelection(ids) : selectAndCleanEntities(ids));
+			}
+			store.dispatch(endSelectionBox());
+		},
+	};
+}
+
+/** Drags out a block or circle; a click makes one of a grid cell */
+function drawShape(store: EditorStore, press: Press): PressHandlers {
+	const start = toWorld(store.getState().editor, press);
+	return {
+		onMove: (ev) => store.dispatch(setDrawBox({ start, end: toWorld(store.getState().editor, ev) })),
+		onDragEnd: (ev) => {
+			store.dispatch(setDrawBox(null));
+			if (ev) store.dispatch(addShape(start, toWorld(store.getState().editor, ev)));
+		},
+		onClick: () => store.dispatch(addShape(start, null)),
+	};
+}
+
+/** Adds the tool's object, or a corner to the drawing */
+function place(store: EditorStore, point: IPoint): void {
+	if (store.getState().editor.mode === EditorMode.addBlock) store.dispatch(createEntityAt(point));
+	else store.dispatch(placeVertexAt(point));
+}
+
+function toggleEntity(store: EditorStore, entity: EditorEntity): void {
+	if (store.getState().editor.selectionIds.includes(entity.id)) {
+		const vertexIds = isPolygonEntity(entity) ? entity.params.vertices.map((v) => v.id) : undefined;
+		store.dispatch(removeFromSelection({ entityId: entity.id, vertexIds }));
+	} else {
+		store.dispatch(addToSelection([entity.id]));
+	}
+}
+
+function toggleCorner(store: EditorStore, entityId: string, vertexId: string): void {
+	const selected = store.getState().editor.vertexSelectionIds.includes(vertexId);
+	store.dispatch(selected ? removeVertexFromSelection(vertexId) : addVertexToSelection({ entityId, vertexId }));
+}
+
+function selectCorner(store: EditorStore, entityId: string, vertexId: string): void {
+	if (store.getState().editor.vertexSelectionIds.includes(vertexId)) return;
+	store.dispatch(setVertexSelection({ entityIds: [entityId], vertexIds: [vertexId] }));
+}
+
+/** A click on an object that was already selected gives up its selected corners */
+function clearCorners(store: EditorStore): void {
+	const { selectionIds, vertexSelectionIds } = store.getState().editor;
+	if (vertexSelectionIds.length > 0) store.dispatch(setSelection(selectionIds));
+}
+
+/** A press while a tool that adds something is active */
+function pressWithDrawingTool(store: EditorStore, press: Press, pressed: Hit | null): void {
+	if (press.button !== 0) return;
+	const state = store.getState();
+	const { tool, mode, selectionIds } = state.editor;
+	let hit = pressed;
+	if (press.pointerType === 'touch' && mode === EditorMode.addBlock && toolHasMaterial(tool) && selectionIds.length > 0) {
+		const near = handleUnderFinger(state, toWorld(state.editor, press), pressed?.entityId);
+		if (near) hit = { entityId: near.entityId, vertexId: near.vertex.id };
+	}
+	const drawsShape = tool === Tool.block || tool === Tool.circle;
+
+	// where a click puts a corner: exactly on the corner it's on, also one that's off the grid
+	const corner = hit?.vertexId === undefined ? undefined : cornerPosition(store, hit.entityId, hit.vertexId);
+	const clickPlaces = (ev: PointerEvent): void => place(store, corner ?? placementPoint(store, ev));
+
+	// the object just drawn is selected: dragging it (or its corners) changes it, without going back to Select
+	if (mode === EditorMode.addBlock && hit && toolHasMaterial(tool) && selectionIds.includes(hit.entityId)) {
+		const { entityId, vertexId } = hit;
+		const drag = vertexId === undefined ? moveSelection(store, press) : moveCorners(store, entityId, vertexId);
+		followPress(store, press, {
+			...drag,
+			onDragStart: () => {
+				if (vertexId !== undefined) selectCorner(store, entityId, vertexId);
+				drag.onDragStart?.();
+			},
+			onClick: (ev) => {
+				if (!drawsShape) clickPlaces(ev);
+				else if (vertexId !== undefined) selectCorner(store, entityId, vertexId);
+				else clearCorners(store);
+			},
+		});
+		return;
+	}
+	if (mode === EditorMode.addBlock && drawsShape) {
+		followPress(store, press, drawShape(store, press));
+		return;
+	}
+	if (press.pointerType === 'touch') {
+		// on release, so that the finger can still aim, and a second one can make it a pinch
+		followPress(store, press, { onClick: clickPlaces, onDragEnd: (ev) => ev && place(store, placementPoint(store, ev)) });
+		return;
+	}
+	place(store, corner ?? placementPoint(store, press));
+}
+
+function cornerPosition(store: EditorStore, entityId: string, vertexId: string): IPoint | undefined {
+	const state = store.getState();
+	const { draft } = state.editor;
+	const entity = selectLevel(state).entities.find((e) => e.id === entityId);
+	const vertex = draft?.vertices.find((v) => v.id === vertexId)
+		?? (entity && isPolygonEntity(entity) ? entity.params.vertices.find((v) => v.id === vertexId) : undefined);
+	return vertex && { x: vertex.x, y: vertex.y };
+}
+
+/** Select, with a mouse or pen: a press selects at once, and drags what it selected */
+function pressWithMouse(store: EditorStore, press: Press, hit: Hit | null, isDoubleClick: () => boolean): void {
+	const entity = hit && selectLevel(store.getState()).entities.find((e) => e.id === hit.entityId);
+	if (!hit || !entity) {
+		followPress(store, press, {
+			...selectArea(store, press, isAdditive),
+			onClick: (ev) => {
+				if (!isAdditive(ev)) store.dispatch(selectAndCleanEntities([]));
+			},
+		});
+		return;
+	}
+
+	const { vertexId } = hit;
+	if (vertexId !== undefined) {
+		if (press.additive) toggleCorner(store, entity.id, vertexId);
+		else selectCorner(store, entity.id, vertexId);
+		followPress(store, press, moveCorners(store, entity.id, vertexId));
+		return;
+	}
+
+	// double click on a shape: draw more corners into it
+	if (!press.additive && isPolygonEntity(entity) && isDoubleClick()) {
+		store.dispatch(startEditingPolygon(entity.id, toWorld(store.getState().editor, press)));
+		return;
+	}
+	const wasSelected = store.getState().editor.selectionIds.includes(entity.id);
+	if (press.additive) toggleEntity(store, entity);
+	else if (!wasSelected) store.dispatch(selectAndCleanEntities([entity.id]));
+	followPress(store, press, {
+		...moveSelection(store, press),
+		onClick: () => {
+			if (wasSelected && !press.additive) clearCorners(store);
+		},
+	});
+}
+
+/**
+ * Select, with a finger: a tap selects, and only what's already selected moves; anything else moves the view, so
+ * that nothing shifts by accident. With "Select several" on, taps add and take out, and a drag selects an area.
+ */
+function pressWithFinger(store: EditorStore, press: Press, pressed: Hit | null, isDoubleTap: () => boolean): void {
+	const state = store.getState();
+	const { editor } = state;
+	const { entities } = selectLevel(state);
+	const { selectSeveral } = editor;
+	const selectedIds = new Set(editor.selectionIds);
+	const corner = handleUnderFinger(state, toWorld(editor, press), pressed?.entityId);
+
+	if (corner) {
+		const { entityId, vertex } = corner;
+		const drag = moveCorners(store, entityId, vertex.id);
+		followPress(store, press, {
+			...drag,
+			onDragStart: () => {
+				if (selectSeveral) store.dispatch(addVertexToSelection({ entityId, vertexId: vertex.id }));
+				else selectCorner(store, entityId, vertex.id);
+				drag.onDragStart?.();
+			},
+			onClick: () => {
+				if (selectSeveral) toggleCorner(store, entityId, vertex.id);
+				else selectCorner(store, entityId, vertex.id);
+			},
+		});
+		return;
+	}
+
+	const entity = pressed && entities.find((e) => e.id === pressed.entityId);
+	const onClick = (): void => {
+		if (!entity) {
+			if (!selectSeveral) store.dispatch(selectAndCleanEntities([]));
+		} else if (selectSeveral) {
+			toggleEntity(store, entity);
+		} else if (isPolygonEntity(entity) && isDoubleTap()) {
+			store.dispatch(startEditingPolygon(entity.id, toWorld(store.getState().editor, press)));
+		} else if (selectedIds.has(entity.id)) {
+			clearCorners(store);
+		} else {
+			store.dispatch(selectAndCleanEntities([entity.id]));
 		}
-	}, [store, placeAt]);
+	};
+	if (selectSeveral) {
+		followPress(store, press, { ...selectArea(store, press, () => true), onClick });
+	} else if (entity && selectedIds.has(entity.id)) {
+		followPress(store, press, { ...moveSelection(store, press), onClick });
+	} else {
+		followPress(store, press, { onMove: followPan(store, press), onClick });
+	}
+}
 
-	const onBackgroundPointerDown = useCallback((ev: FederatedPointerEvent) => {
+/**
+ * Returns stable Pixi pointerdown handlers for entities, vertices, and the grid background.
+ */
+export function useCanvasPointerHandlers() {
+	const store = useEditorStore();
+	const lastClick = useRef<(ScreenPoint & { entityId: string; time: number }) | null>(null);
+
+	const onPress = useCallback((ev: FederatedPointerEvent, hit: Hit | null) => {
 		if (ev.pointerType === 'mouse' && ev.button === 1) return;
 		// a second finger is for the pinch / two-finger pan, not for placing or selecting
 		if (!ev.isPrimary) return;
 		if (isDragging(store)) return;
-
-		if (placeAt(ev)) return;
-
 		const { editor } = store.getState();
-		if (editor.mode !== EditorMode.select) return;
+		if (editor.mode === EditorMode.pan) return;
+		// not also for the background
+		if (hit) ev.stopPropagation();
 
-		const startWorld = screenToWorld(editor, { x: ev.global.x, y: ev.global.y });
-
-		const finish = (shortcut: boolean) => {
-			const state = store.getState();
-			const boxSat = selectionBoxAsSat(state.editor.selectionBox);
-			if (boxSat) {
-				const entities = selectLevel(state).entities;
-				const matchedIds = entities
-					.filter((entity) => {
-						const satShape = entityAsSat(entity);
-						if (satShape.kind === 'circle') {
-							return boxSat instanceof Vector
-								? pointInCircle(boxSat, satShape.circle)
-								: testPolygonCircle(boxSat, satShape.circle);
-						}
-						return satShape.polygons.some((polygon) =>
-							boxSat instanceof Vector
-								? pointInPolygon(boxSat, polygon)
-								: testPolygonPolygon(boxSat, polygon),
-						);
-					})
-					.map((e) => e.id);
-
-				if (shortcut) {
-					store.dispatch(addToSelection(matchedIds));
-				} else {
-					store.dispatch(selectAndCleanEntities(matchedIds));
-				}
-			}
-			store.dispatch(endSelectionBox());
+		const press: Press = {
+			pointerId: ev.pointerId,
+			pointerType: ev.pointerType,
+			button: ev.button,
+			clientX: ev.global.x + editor.renderZone.x,
+			clientY: ev.global.y + editor.renderZone.y,
+			additive: isAdditive(ev),
 		};
-
-		const onMove = (moveEv: PointerEvent) => {
-			const state = store.getState();
-			if (state.editor.mode !== EditorMode.select) {
-				cancelDrag(store);
-				return;
-			}
-			const posInWorld = screenToWorld(state.editor, {
-				x: moveEv.clientX - state.editor.renderZone.x,
-				y: moveEv.clientY - state.editor.renderZone.y,
-			});
-			store.dispatch(updateSelectionBox(posInWorld));
-		};
-
-		const onEnd = (upEv: PointerEvent | null) => {
-			// cancelled (a second finger, the mode changed, the editor closed): selects nothing
-			if (upEv === null) store.dispatch(endSelectionBox());
-			else finish(isShortcut(upEv));
-		};
-		if (startDrag(store, ev.pointerId, { onMove, onEnd })) {
-			store.dispatch(startSelectionBox(startWorld));
+		if (isAddMode(editor.mode)) {
+			pressWithDrawingTool(store, press, hit);
+			return;
 		}
-	}, [store, placeAt]);
+
+		const isTouch = press.pointerType === 'touch';
+		/** Whether this click follows one on the same object; remembers it for the next */
+		const isDouble = (): boolean => {
+			const last = lastClick.current;
+			const click = { entityId: hit!.entityId, time: performance.now(), clientX: press.clientX, clientY: press.clientY };
+			const double = last?.entityId === click.entityId && click.time - last.time < DOUBLE_CLICK_MS
+				&& Math.hypot(click.clientX - last.clientX, click.clientY - last.clientY) < (isTouch ? DOUBLE_TAP_DISTANCE : DOUBLE_CLICK_DISTANCE);
+			lastClick.current = double ? null : click;
+			return double;
+		};
+		if (isTouch) pressWithFinger(store, press, hit, isDouble);
+		else pressWithMouse(store, press, hit, isDouble);
+	}, [store]);
+
+	const onEntityPointerDown = useCallback((entityId: string, ev: FederatedPointerEvent) => onPress(ev, { entityId }), [onPress]);
+	const onVertexPointerDown = useCallback(
+		(entityId: string, vertexId: string, ev: FederatedPointerEvent) => onPress(ev, { entityId, vertexId }),
+		[onPress],
+	);
+	const onBackgroundPointerDown = useCallback((ev: FederatedPointerEvent) => onPress(ev, null), [onPress]);
 
 	// closing the editor in the middle of a drag (embedded in the game): don't leave listeners or an undo group behind
 	useEffect(() => () => cancelDrag(store), [store]);

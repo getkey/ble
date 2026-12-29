@@ -4,6 +4,7 @@ import { Assets, type FederatedPointerEvent, type Graphics, type Texture } from 
 import invalidPolygonUrl from '../../static/invalid_polygon.png';
 import type IPoint from '../types/point';
 import { useEntityCursor } from '../hooks/useEntityCursor';
+import { drawMaterial } from './look';
 import './pixiExtend';
 
 let cachedInvalidTexture: Texture | null = null;
@@ -28,13 +29,15 @@ function loadInvalidPolygonTexture(): Promise<Texture | null> {
 
 type Props = {
 	fill: number;
+	/** paint is drawn in its own colour, blocks in their material's look */
+	isPaint: boolean;
 	points: ReadonlyArray<IPoint>;
 	showInvalidTexture: boolean;
 	alpha?: number;
 	onPointerDown?: (ev: FederatedPointerEvent) => void;
 };
 
-const Polygon: FunctionComponent<Props> = ({ fill, points, showInvalidTexture, alpha = 1, onPointerDown }) => {
+const Polygon: FunctionComponent<Props> = ({ fill, isPaint, points, showInvalidTexture, alpha = 1, onPointerDown }) => {
 	const cursor = useEntityCursor();
 	const [invalidTexture, setInvalidTexture] = useState<Texture | null>(() => cachedInvalidTexture);
 
@@ -53,7 +56,9 @@ const Polygon: FunctionComponent<Props> = ({ fill, points, showInvalidTexture, a
 		g.clear();
 		if (points.length === 0) return;
 
-		g.poly(points as IPoint[]).fill(fill);
+		g.poly(points as IPoint[]);
+		if (isPaint) g.fill(fill);
+		else drawMaterial(g, fill);
 
 		if (showInvalidTexture && invalidTexture) {
 			g.poly(points as IPoint[]).fill({
@@ -62,7 +67,7 @@ const Polygon: FunctionComponent<Props> = ({ fill, points, showInvalidTexture, a
 				color: 0xff0000,
 			});
 		}
-	}, [fill, points, showInvalidTexture, invalidTexture]);
+	}, [fill, isPaint, points, showInvalidTexture, invalidTexture]);
 
 	return (
 		<pixiGraphics

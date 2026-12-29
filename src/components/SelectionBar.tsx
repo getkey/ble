@@ -58,8 +58,8 @@ const Actions = styled.div`
 `;
 
 const Name = styled.div`
-	flex: 0 1 auto;
-	min-width: 0;
+	flex: none;
+	max-width: 100%;
 	padding: 0 8px;
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -68,7 +68,12 @@ const Name = styled.div`
 
 	.upright & {
 		flex: 1 1 0;
+		min-width: 0;
 		padding: 0 4px;
+		/* two short lines rather than one cut off */
+		white-space: normal;
+		font-size: 12px;
+		line-height: 1.2;
 	}
 `;
 
@@ -132,9 +137,11 @@ const SelectionBar: FunctionComponent = () => {
 		<Fragment>
 			{moreOpen && hasMore && <MoreOptions selected={selected} />}
 			<Bar className={upright ? 'upright' : undefined} role="group" aria-label={name}>
-				{!upright && <Name>{name}</Name>}
-				{showOptions && (
+				{layout === 'desktop' && <Name>{name}</Name>}
+				{(showOptions || layout === 'sideways') && (
 					<Options>
+						{/* scrolls away with them where there's no room for both */}
+						{layout === 'sideways' && <Name>{name}</Name>}
 						<MainOption selected={selected} ids={ids} />
 					</Options>
 				)}

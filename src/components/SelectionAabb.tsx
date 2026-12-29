@@ -3,6 +3,7 @@ import type { Graphics } from 'pixi.js';
 import type { Box } from 'sat';
 
 import { selectColor } from '../config';
+import { useEditorSelector } from '../hooks/useEditorStore';
 import './pixiExtend';
 
 type Props = {
@@ -13,16 +14,18 @@ type Props = {
 
 const SelectionAabb: FunctionComponent<Props> = ({ aabb, x, y }) => {
 	const { w, h } = aabb;
+	const scale = useEditorSelector((state) => state.editor.scale);
 	const draw = useCallback((g: Graphics) => {
 		g.clear();
 		g.rect(-w / 2, -h / 2, w, h)
 			.fill({ color: 0xffffff, alpha: 0 })
 			.stroke({
-				width: 2,
+				// outside, where the object doesn't cover it, and as thick at any zoom
+				width: 2 / scale,
 				color: selectColor,
-				alignment: 1,
+				alignment: 0,
 			});
-	}, [w, h]);
+	}, [w, h, scale]);
 
 	return <pixiGraphics draw={draw} x={x} y={y} />;
 };

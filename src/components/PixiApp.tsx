@@ -7,24 +7,18 @@ import { entityAsAabb, isPolygonValidAfterMerge } from '../store/geometry';
 import type { DrawDraft } from '../store/editorSlice';
 import { selectLevel } from '../store/index';
 import type { EditorEntity } from '../store/types';
+import { Tool } from '../types/tool';
 import Circle from './Circle';
 import Door from './Door';
-import DrawPreview from './DrawPreview';
+import DrawPreview, { DrawBoxPreview } from './DrawPreview';
 import Hoppi from './Hoppi';
 import Level from './Level';
 import ModifiablePolygon from './ModifiablePolygon';
 import ProgressiveText from './ProgressiveText';
 import SelectionAabb from './SelectionAabb';
 import SelectionBox from './SelectionBox';
+import { materialColors } from './look';
 import './pixiExtend';
-
-const entityColors = {
-	deadly: 0xff0000, // red
-	breakable: 0x8000ff, // purple
-	normal: 0xffffff, // white
-	ice: 0x00ffff, // cyan
-	bouncy: 0xff9900, // orange
-} as const;
 
 /** The polygon being drawn: rendered from the draft (not the level), translucent, without the invalid texture. */
 const DraftPolygon: FunctionComponent<{
@@ -41,13 +35,15 @@ const DraftPolygon: FunctionComponent<{
 		id: vertex.id,
 	})), [draft.vertices, vertexSelectionSet]);
 	if (!entity || (entity.kind !== 'block' && entity.kind !== 'paint')) return null;
-	const fill = entity.kind === 'block' ? entityColors[entity.type] : entity.params.fillColor;
+	const fill = entity.kind === 'block' ? materialColors[entity.type] : entity.params.fillColor;
 	const opacity = entity.kind === 'paint' ? entity.params.opacity : 1;
 	return (
 		<ModifiablePolygon
 			isValid
+			isPaint={entity.kind === 'paint'}
+			showCorners
 			fill={fill}
-			alpha={opacity * 0.6}
+			alpha={opacity * 0.7}
 			points={points}
 			onVertexPointerDown={(ev, vertexId) => onVertexPointerDown(draft.entityId, vertexId, ev)}
 			onPolygonPointerDown={(ev) => onEntityPointerDown(draft.entityId, ev)}
@@ -59,6 +55,7 @@ type EntityViewProps = {
 	entity: EditorEntity;
 	/** the polygon being edited: drawn by the draft instead */
 	hidden: boolean;
+	showCorners: boolean;
 	vertexSelectionSet: ReadonlySet<string>;
 	onVertexPointerDown: (entityId: string, vertexId: string, ev: FederatedPointerEvent) => void;
 	onEntityPointerDown: (entityId: string, ev: FederatedPointerEvent) => void;
@@ -83,6 +80,7 @@ function usePolygonView(entity: EditorEntity, vertexSelectionSet: ReadonlySet<st
 const EntityView: FunctionComponent<EntityViewProps> = memo(({
 	entity,
 	hidden,
+	showCorners,
 	vertexSelectionSet,
 	onVertexPointerDown,
 	onEntityPointerDown,
@@ -101,7 +99,9 @@ const EntityView: FunctionComponent<EntityViewProps> = memo(({
 			return (
 				<ModifiablePolygon
 					isValid={isValid}
-					fill={entityColors[entity.type]}
+					isPaint={false}
+					showCorners={showCorners}
+					fill={materialColors[entity.type]}
 					points={points}
 					onVertexPointerDown={onVertexDown}
 					onPolygonPointerDown={onPointerDown}
@@ -109,7 +109,7 @@ const EntityView: FunctionComponent<EntityViewProps> = memo(({
 			);
 		case 'ball': {
 			const { x, y, radius } = entity.params;
-			return <Circle fill={entityColors[entity.type]} x={x} y={y} radius={radius} onPointerDown={onPointerDown} />;
+			return <Circle fill={materialColors[entity.type]} x={x} y={y} radius={radius} onPointerDown={onPointerDown} />;
 		}
 		case 'hoppi': {
 			const { x, y, angle } = entity.params;
@@ -137,6 +137,8 @@ const EntityView: FunctionComponent<EntityViewProps> = memo(({
 			return (
 				<ModifiablePolygon
 					isValid={isValid}
+					isPaint
+					showCorners={showCorners}
 					fill={entity.params.fillColor}
 					alpha={entity.params.opacity}
 					points={points}
@@ -154,6 +156,9 @@ const PixiApp: FunctionComponent = () => {
 	const vertexSelectionIds = useEditorSelector((state) => state.editor.vertexSelectionIds);
 	const selectionBox = useEditorSelector((state) => state.editor.selectionBox);
 	const draft = useEditorSelector((state) => state.editor.draft);
+
+	// drawing corner by corner can take the corners of other shapes
+	const allCorners = useEditorSelector((state) => state.editor.tool === Tool.shape || state.editor.draft !== null);
 
 	const { onEntityPointerDown, onVertexPointerDown, onBackgroundPointerDown } = useCanvasPointerHandlers();
 
@@ -179,12 +184,14 @@ const PixiApp: FunctionComponent = () => {
 					key={entity.id}
 					entity={entity}
 					hidden={entity.id === draft?.entityId}
+					showCorners={allCorners || selectionSet.has(entity.id)}
 					vertexSelectionSet={vertexSelectionSet}
 					onEntityPointerDown={onEntityPointerDown}
 					onVertexPointerDown={onVertexPointerDown}
 				/>
 			))}
 			{draft && <DraftPolygon draft={draft} entities={entities} vertexSelectionSet={vertexSelectionSet} onVertexPointerDown={onVertexPointerDown} onEntityPointerDown={onEntityPointerDown} />}
+			<DrawBoxPreview />
 			<DrawPreview />
 			{selectionBox && (
 				<SelectionBox

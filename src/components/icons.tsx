@@ -75,18 +75,22 @@ export const Icon: FunctionComponent<{ name: IconName; size?: number }> = ({ nam
 	<svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">{drawn[name as keyof typeof drawn]}</svg>
 ));
 
-const glyphs: Record<Material, string> = {
-	[BlockType.normal]: '',
-	[BlockType.ice]: 'M12 5v14M6 8.5l12 7M18 8.5l-12 7',
-	[BlockType.bouncy]: 'M7 5h10L7 9.7l10 4.6L7 19h10',
-	[BlockType.breakable]: 'M13 2l-4 8 6 3-4 5 1 4',
-	[BlockType.deadly]: 'M12 4c4 4 5.500 6 5.500 9.500a5.500 5.500 0 0 1-11 0c0-2 1.300-3.500 2-5l2 2z',
-	paint: 'M18 5l-7 7.500M11 13c-4-2-6 1.500-6.500 5.500 4 .7 8 0 6.500-5.500',
+const materials: Record<Material, { color: string; glyph: string }> = {
+	[BlockType.normal]: { color: '#ffffff', glyph: '' },
+	[BlockType.ice]: { color: '#00ffff', glyph: 'M12 7v10M7.7 9.5l8.6 5M16.3 9.5l-8.6 5' },
+	[BlockType.bouncy]: { color: '#ff9900', glyph: 'M8 7h8l-8 3.3 8 3.3-8 3.4h8' },
+	[BlockType.breakable]: { color: '#a64dff', glyph: 'M13 3l-3 6 4 3-3 4 1 5' },
+	[BlockType.deadly]: { color: '#ff3b3b', glyph: 'M12 6.5c3 3 4 4.5 4 7a4 4 0 0 1-8 0c0-1.5 1-2.5 1.5-3.5l1.5 1.5z' },
+	paint: { color: '#7f9a9a', glyph: 'M17 7l-5 5.5M12 12.5c-3-1.5-4.5 1-5 4 3 .5 6 0 5-4' },
 };
 
-/** A sign for the material, so that it isn't told by its colour alone. On something that looks like it (MaterialPicker). */
-export const MaterialIcon: FunctionComponent<{ material: Material }> = ({ material }) => (
-	<svg viewBox="0 0 24 24" width="18" height="18" fill="none" strokeLinecap="square" aria-hidden="true">
-		<path d={glyphs[material]} stroke="#ffffff" strokeWidth="2.4" />
-	</svg>
-);
+/** A swatch of the material, with a sign of its own so that it isn't told by its colour alone */
+export const MaterialIcon: FunctionComponent<{ material: Material }> = ({ material }) => {
+	const { color, glyph } = materials[material];
+	return (
+		<svg viewBox="0 0 24 24" width="24" height="24" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+			<rect x="3" y="3" width="18" height="18" rx="2" fill={color} fillOpacity="0.3" stroke={color} strokeWidth="2" />
+			<path d={glyph} stroke="#ffffff" strokeWidth="1.6" />
+		</svg>
+	);
+};

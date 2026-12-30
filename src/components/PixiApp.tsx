@@ -3,7 +3,7 @@ import type { FederatedPointerEvent } from 'pixi.js';
 
 import { useCanvasPointerHandlers } from '../hooks/useEditorInteractions';
 import { useEditorSelector } from '../hooks/useEditorStore';
-import { isPolygonValidAfterMerge } from '../store/geometry';
+import { isPolygonValidAfterMerge, rectBetween } from '../store/geometry';
 import type { DrawDraft } from '../store/editorSlice';
 import { selectLevel } from '../store/index';
 import type { EditorEntity } from '../store/types';
@@ -19,7 +19,7 @@ import Polygon from './Polygon';
 import ProgressiveText from './ProgressiveText';
 import SelectionBox from './SelectionBox';
 import SelectionOutlines from './SelectionOutlines';
-import { cornerColor, cornerRadius, materialColors } from './look';
+import { cornerLook, cornerRadius, materialColors } from './look';
 import './pixiExtend';
 
 /** The polygon being drawn: rendered from the draft (not the level), translucent, without the invalid texture. */
@@ -46,8 +46,7 @@ const DraftPolygon: FunctionComponent<{
 			{draft.vertices.map((vertex) => (
 				<Point
 					key={vertex.id}
-					fill={cornerColor}
-					stroke={0xffffff}
+					{...cornerLook(entity)}
 					position={vertex}
 					radius={cornerRadius}
 					strokeWidth={1}
@@ -160,14 +159,7 @@ const PixiApp: FunctionComponent = () => {
 			{draft && <DraftPolygon draft={draft} entities={entities} onEntityPointerDown={onEntityPointerDown} />}
 			<DrawBoxPreview />
 			<DrawPreview />
-			{selectionBox && (
-				<SelectionBox
-					x={selectionBox.start.x}
-					y={selectionBox.start.y}
-					width={selectionBox.end.x - selectionBox.start.x}
-					height={selectionBox.end.y - selectionBox.start.y}
-				/>
-			)}
+			{selectionBox && <SelectionBox {...rectBetween(selectionBox.start, selectionBox.end)} />}
 		</Level>
 	);
 };

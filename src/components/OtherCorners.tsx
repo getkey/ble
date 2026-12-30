@@ -6,8 +6,9 @@ import { useEditorSelector } from '../hooks/useEditorStore';
 import { cornersOf } from '../hooks/touch';
 import { screenToWorld } from '../store/editorSlice';
 import { selectLevel } from '../store/index';
+import type IPoint from '../types/point';
 import { Tool } from '../types/tool';
-import { cornerColor, cornerRadius } from './look';
+import { cornerLook, cornerRadius } from './look';
 import './pixiExtend';
 
 /** With more than this many in view they'd cover each other, and the level */
@@ -24,7 +25,10 @@ const OtherCorners: FunctionComponent = () => {
 
 const Corners: FunctionComponent = () => {
 	const entities = useEditorSelector((state) => selectLevel(state).entities);
-	const shapes = useMemo(() => cornersOf(entities), [entities]);
+	const shapes = useMemo(() => {
+		const byId = new Map(entities.map((entity) => [entity.id, entity]));
+		return cornersOf(entities).map((shape) => ({ ...shape, look: cornerLook(byId.get(shape.entityId)) }));
+	}, [entities]);
 	const view = useEditorSelector(({ editor }) => ({
 		position: editor.position,
 		scale: editor.scale,
@@ -41,12 +45,23 @@ const Corners: FunctionComponent = () => {
 		const max = screenToWorld(view, { x: width + cornerRadius, y: height + cornerRadius });
 		const own = new Set(selectionIds);
 		if (drawnId !== undefined) own.add(drawnId);
-		const inView = shapes.filter(({ entityId }) => !own.has(entityId)).flatMap(({ vertices }) => vertices.filter(
-			({ x, y }) => x >= min.x && x <= max.x && y >= min.y && y <= max.y,
-		));
-		if (inView.length === 0 || inView.length > MAX_CORNERS) return;
-		for (const { x, y } of inView) g.circle(x, y, cornerRadius / view.scale);
-		g.fill(cornerColor).stroke({ width: 1 / view.scale, color: 0xffffff });
+		// one path for all the corners of a colour
+		const inView = new Map<ReturnType<typeof cornerLook>, IPoint[]>();
+		let count = 0;
+		for (const { entityId, vertices, look } of shapes) {
+			if (own.has(entityId)) continue;
+			for (const vertex of vertices) {
+				if (vertex.x < min.x || vertex.x > max.x || vertex.y < min.y || vertex.y > max.y) continue;
+				if (++count > MAX_CORNERS) return;
+				const sameLook = inView.get(look);
+				if (sameLook) sameLook.push(vertex);
+				else inView.set(look, [vertex]);
+			}
+		}
+		for (const [{ fill, stroke }, points] of inView) {
+			for (const { x, y } of points) g.circle(x, y, cornerRadius / view.scale);
+			g.fill(fill).stroke({ width: 1 / view.scale, color: stroke });
+		}
 	}, [shapes, view, drawnId, selectionIds]);
 
 	return <pixiGraphics draw={draw} eventMode="none" />;

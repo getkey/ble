@@ -31,10 +31,10 @@ const Point: FunctionComponent<Props> = ({
 	const draw = useCallback((g: Graphics) => {
 		g.clear();
 		g.circle(0, 0, radius)
-			.fill(isSelected ? 0xffffff : fill)
+			.fill(isSelected ? selectColor : fill)
 			.stroke(
 				isSelected
-					? { width: lineWidth * 1.5, color: selectColor }
+					? { width: lineWidth * 1.5, color: 0xffffff }
 					: { width: strokeWidth, color: stroke },
 			);
 	}, [fill, stroke, radius, strokeWidth, isSelected]);

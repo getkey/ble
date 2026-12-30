@@ -285,6 +285,11 @@ export function viewCenterFor(entities: ReadonlyArray<EditorEntity>): IPoint {
 	return hoppi ? { x: hoppi.params.x, y: hoppi.params.y } : { ...DEFAULT_VIEW_CENTER };
 }
 
+/** The rectangle between two opposite corners, whichever way it was dragged (Pixi draws nothing with a negative size) */
+export function rectBetween(a: IPoint, b: IPoint): { x: number; y: number; width: number; height: number } {
+	return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
+}
+
 export function selectionBoxAsSat(selectionBox: SelectionBox | null): Polygon | Vector {
 	if (selectionBox === null) {
 		return new Vector(Infinity, Infinity);
@@ -292,19 +297,8 @@ export function selectionBoxAsSat(selectionBox: SelectionBox | null): Polygon | 
 	if (selectionBox.start.x === selectionBox.end.x && selectionBox.start.y === selectionBox.end.y) {
 		return new Vector(selectionBox.start.x, selectionBox.start.y);
 	}
-	const topLeft = {
-		x: Math.min(selectionBox.start.x, selectionBox.end.x),
-		y: Math.min(selectionBox.start.y, selectionBox.end.y),
-	};
-	const bottomRight = {
-		x: Math.max(selectionBox.start.x, selectionBox.end.x),
-		y: Math.max(selectionBox.start.y, selectionBox.end.y),
-	};
-	return new Box(
-		new Vector(topLeft.x, topLeft.y),
-		bottomRight.x - topLeft.x,
-		bottomRight.y - topLeft.y,
-	).toPolygon();
+	const { x, y, width, height } = rectBetween(selectionBox.start, selectionBox.end);
+	return new Box(new Vector(x, y), width, height).toPolygon();
 }
 
 /** Moves `from` so that it ends up before what was at `to` (an insertion point, 0..length) */

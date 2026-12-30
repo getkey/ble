@@ -1,7 +1,9 @@
+import { lab } from 'd3-color';
 import type { Graphics } from 'pixi.js';
 
-import { lineWidth, selectColor } from '../config';
-import { getLineColor, getStrokeColor } from '../utils/color';
+import { darkSlateGray, lineWidth } from '../config';
+import type { EditorEntity } from '../store/types';
+import { getLineColor, getStrokeColor, hexToString } from '../utils/color';
 
 /** The colours the level is drawn in, by block type */
 export const materialColors = {
@@ -14,8 +16,6 @@ export const materialColors = {
 
 /** The handles to move corners by, in screen pixels */
 export const cornerRadius = 7;
-/** pink, like everything about the selection */
-export const cornerColor = selectColor;
 
 const looks = new Map<number, { fill: number; line: number }>();
 
@@ -27,4 +27,21 @@ export function drawMaterial(g: Graphics, color: number): void {
 		looks.set(color, look);
 	}
 	g.fill({ color: look.fill, alpha: 0.85 }).stroke({ width: lineWidth, color: look.line, alignment: 1 });
+}
+
+const corners = new Map<number, { fill: number; stroke: number }>();
+
+/** A shape's handles have the colour of its outline, with a ring that stands out from it */
+export function cornerLook(entity: EditorEntity | undefined): { fill: number; stroke: number } {
+	let color = 0xffffff;
+	if (entity?.kind === 'block' || entity?.kind === 'ball') color = getLineColor(materialColors[entity.type]);
+	else if (entity?.kind === 'paint') color = entity.params.fillColor;
+	let look = corners.get(color);
+	if (!look) {
+		// paint can have any colour, dark ones too
+		const isDark = lab(hexToString(color)).l < 40;
+		look = { fill: color, stroke: isDark ? 0xffffff : darkSlateGray };
+		corners.set(color, look);
+	}
+	return look;
 }

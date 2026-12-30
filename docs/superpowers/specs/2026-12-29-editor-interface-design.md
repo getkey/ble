@@ -13,7 +13,7 @@ What is on screen is for someone making their first level. Regulars, whose level
 - A block of any material takes one drag, and its material can be changed afterwards.
 - Everything works with one or two fingers, without a keyboard.
 - It fits a phone held either way, including on Poki, where the game already insets the editor for Poki's button.
-- It looks like the game: its font, solid icons, black cards, cyan and glow, pink for what to press next and for the selection. Tools show what they add as it looks in the level, and materials have their own colours. Only what's on has an outline, plus windows that open over the rest: outlines inside outlines look busy. On phones the bars join the row of tools into one. No scanlines, they distract while editing. No thin grey panels or line icons: testers found that generic.
+- It looks like the game: its font, solid icons, black cards, cyan and glow, pink for what to press next and for the selection's outline. Tools show what they add as it looks in the level, and materials have a swatch in their colour. Only what's on has an outline, plus windows that open over the rest: outlines inside outlines look busy. On phones the bars join the row of tools into one. No scanlines, they distract while editing. No thin grey panels or line icons: testers found that generic.
 
 ## Not in this work
 
@@ -48,7 +48,7 @@ The first mockup had the floating bar. Fable's review found the faults above, an
 
 **Selection bar.** Shown while something is selected and nothing is being drawn. See Changing things.
 
-**Level.** Shapes are drawn like in the game: dark translucent fill, bright outline. Corner handles show only on selected shapes, without numbers, and on every shape while drawing with the Shape tool, so corners can still be placed exactly on existing ones.
+**Level.** Shapes are drawn like in the game: dark translucent fill, bright outline. Corner handles have the colour of their shape's outline (a selected corner is pink) and show only on selected shapes, without numbers, and on every shape while drawing with the Shape tool, so corners can still be placed exactly on existing ones.
 
 ### Sizes
 

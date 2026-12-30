@@ -1,7 +1,7 @@
 import React, { useMemo, type FunctionComponent } from 'react';
 import type { FederatedPointerEvent } from 'pixi.js';
 
-import { darkSlateGray, primaryColor } from '../config';
+import { darkSlateGray, selectColor } from '../config';
 import { handlesOf, type Handle } from '../hooks/touch';
 import { useEditorSelector } from '../hooks/useEditorStore';
 import { selectSelectedEntities } from '../store/index';
@@ -27,10 +27,10 @@ const Handles: FunctionComponent<{
 			<Point
 				key={`${handle.kind}-${handle.vertexId ?? handle.entityId}`}
 				fill={isMiddle ? darkSlateGray : cornerColor}
-				stroke={isMiddle ? primaryColor : 0xffffff}
+				stroke={isMiddle ? selectColor : 0xffffff}
 				position={handle}
 				radius={isMiddle ? 5 : cornerRadius}
-				strokeWidth={isMiddle ? 1.5 : 1}
+				strokeWidth={isMiddle ? 2 : 1.5}
 				scale={1 / scale}
 				onPointerDown={(ev) => onPointerDown(handle, ev)}
 				isSelected={!isMiddle && handle.vertexId !== null && selectedCorners.has(handle.vertexId)}

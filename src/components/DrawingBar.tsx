@@ -4,7 +4,7 @@ import styled from '@emotion/styled';
 
 import { useEditorDispatch } from '../hooks/useEditorStore';
 import { cancelDrawing, finishDrawing, removeLastDrawnVertex } from '../store/index';
-import { Panel, TextButton, theme } from './ui';
+import { Panel, TextButton } from './ui';
 
 const Bar = styled(Panel)`
 	flex: none;
@@ -13,7 +13,6 @@ const Bar = styled(Panel)`
 	flex-wrap: wrap;
 	justify-content: center;
 	gap: 6px;
-	border-color: ${theme.accent};
 `;
 
 /** In place of the selection bar while a shape is drawn corner by corner */

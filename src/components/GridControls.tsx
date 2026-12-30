@@ -41,6 +41,7 @@ const Corner = styled(Panel)`
 `;
 
 const FitButton = styled(TextButton)`
+	border-color: transparent;
 	background: transparent;
 	color: ${theme.primary};
 `;

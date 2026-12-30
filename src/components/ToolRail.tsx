@@ -9,27 +9,37 @@ import { pickTool } from '../store/index';
 import { TOOLS, TOOL_KEYS } from '../types/tool';
 import Choice, { Option } from './Choice';
 import { Icon } from './icons';
-import { Panel, theme } from './ui';
+import { theme } from './ui';
 
 const activeCss = `
 	&:has(:checked) {
-		background: ${theme.primary};
-		color: ${theme.onPrimary};
+		border-color: ${theme.primary};
+		background: ${theme.raised};
+		box-shadow: ${theme.glow};
+		color: ${theme.primary};
 		font-weight: 600;
 	}
 `;
 
-const Column = styled(Panel)`
+/** Like the game's list of levels: a card each, the one that's on lit up */
+const cardCss = `
+	border: 2px solid ${theme.cardLine};
+	background: ${theme.panel};
+	pointer-events: auto;
+`;
+
+const Column = styled.div`
 	flex: none;
 	width: 74px;
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	gap: 5px;
 `;
 const ColumnItem = styled(Option)`
-	min-height: 44px;
+	${cardCss}
+	min-height: 50px;
 	flex-direction: column;
-	gap: 1px;
+	gap: 2px;
 	font-size: 11px;
 	text-align: center;
 	line-height: 1.1;
@@ -37,15 +47,15 @@ const ColumnItem = styled(Option)`
 	${activeCss}
 `;
 
-const TwoColumns = styled(Panel)`
+const TwoColumns = styled.div`
 	flex: none;
 	display: grid;
-	grid-template-columns: repeat(2, 44px);
-	gap: 2px;
-	padding: 4px;
+	grid-template-columns: repeat(2, 46px);
+	gap: 4px;
 `;
 const SquareItem = styled(Option)`
-	height: 40px;
+	${cardCss}
+	height: 42px;
 	${activeCss}
 `;
 
@@ -58,13 +68,14 @@ const Row = styled.div`
 	padding: 4px 4px max(4px, env(safe-area-inset-bottom));
 	display: flex;
 	gap: 2px;
-	background: ${theme.panel};
-	border-top: 1px solid ${theme.raised};
+	background: ${theme.onPrimary};
+	border-top: 2px solid ${theme.raised};
 `;
 const RowItem = styled(Option)`
 	flex: 1 1 40px;
 	min-width: 0;
 	height: 44px;
+	border: 2px solid transparent;
 	gap: 6px;
 	font-size: 13px;
 
@@ -100,7 +111,7 @@ const ToolRail: FunctionComponent = () => {
 		title: `${label(value)} (${TOOL_KEYS[value].toUpperCase()})`,
 		content: (
 			<>
-				<Icon name={value} size={layout === 'desktop' ? 20 : 24} />
+				<Icon name={value} size={26} />
 				{layout !== 'sideways' && <span>{label(value)}</span>}
 			</>
 		),

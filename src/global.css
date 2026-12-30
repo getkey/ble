@@ -9,9 +9,9 @@
 	color-scheme: dark;
 	accent-color: #00ffff;
 	color: #fff;
-	/* the game brings Poppins along */
 	/* how tall controls are: enough for a finger, less where there's a mouse */
 	--ble-control: 40px;
+	/* Poppins comes with the page: the game, or index.tsx */
 	font: 14px/1.4 Poppins, system-ui, sans-serif;
 	-webkit-user-select: none;
 	user-select: none;

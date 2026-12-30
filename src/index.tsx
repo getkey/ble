@@ -1,6 +1,9 @@
 import React, { StrictMode, useEffect, useState, type FunctionComponent } from 'react';
 import { createRoot } from 'react-dom/client';
 
+// the game brings its own
+import '@fontsource/poppins/400.css';
+import '@fontsource/poppins/600.css';
 import './standalone.css';
 import { Editor } from './components/Root';
 import { editorI18n, isRtlLanguage } from './i18n';
@@ -60,5 +63,6 @@ const root = createRoot(document.getElementById('app-container')!);
 root.render(
 	<StrictMode>
 		<StandaloneApp />
+		<div className="crt" />
 	</StrictMode>,
 );

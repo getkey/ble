@@ -1,6 +1,6 @@
 import type { Graphics } from 'pixi.js';
 
-import { lineWidth } from '../config';
+import { lineWidth, selectColor } from '../config';
 import { getLineColor, getStrokeColor } from '../utils/color';
 
 /** The colours the level is drawn in, by block type */
@@ -14,7 +14,8 @@ export const materialColors = {
 
 /** The handles to move corners by, in screen pixels */
 export const cornerRadius = 7;
-export const cornerColor = 0x0000ff;
+/** pink, like everything about the selection */
+export const cornerColor = selectColor;
 
 const looks = new Map<number, { fill: number; line: number }>();
 

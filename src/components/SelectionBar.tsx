@@ -25,7 +25,6 @@ const Bar = styled(Panel)`
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	border-color: ${theme.accent};
 
 	&.upright {
 		width: 100%;

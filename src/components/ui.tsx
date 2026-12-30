@@ -1,19 +1,23 @@
-/** The look shared by the editor's bars: the game's dark panels, cyan controls and pink accent */
+/** The look shared by the editor's bars: the game's black cards with cyan outlines, and pink for what to press next */
 
 import { css } from '@emotion/react';
 import styled from '@emotion/styled';
 
 export const theme = {
-	panel: '#0b1414',
+	panel: 'rgba(4, 9, 9, 0.92)',
 	field: '#121f1f',
 	raised: '#1e3333',
 	line: '#2f4a4a',
+	/** the game's outline of a card that isn't lit up */
+	cardLine: '#5a6b6b',
 	text: '#ffffff',
 	muted: '#a9c0c0',
 	primary: '#00ffff',
 	onPrimary: '#0b1414',
 	accent: '#ec407a',
-	accentStrong: '#d81b60',
+	/** around what's lit up */
+	glow: '0 0 0.7em rgba(0, 224, 224, 0.65)',
+	accentGlow: '0 0 0.9em rgba(236, 64, 122, 0.8)',
 	danger: '#ff8a8a',
 } as const;
 
@@ -41,7 +45,7 @@ export const visuallyHiddenCss = css`
 export const controlCss = css`
 	box-sizing: border-box;
 	border: 0;
-	border-radius: 6px;
+	border-radius: 4px;
 	background: transparent;
 	color: ${theme.text};
 	font: inherit;
@@ -67,8 +71,8 @@ export const Panel = styled.div`
 	box-sizing: border-box;
 	padding: 4px;
 	background: ${theme.panel};
-	border: 1px solid ${theme.line};
-	border-radius: 8px;
+	border: 2px solid ${theme.primary};
+	border-radius: 6px;
 	pointer-events: auto;
 `;
 
@@ -99,17 +103,19 @@ export const TextButton = styled.button<{ look?: 'primary' | 'danger' }>`
 	justify-content: center;
 	gap: 8px;
 	white-space: nowrap;
-	background: ${({ look }) => (look === 'primary' ? theme.primary : look === 'danger' ? 'transparent' : theme.raised)};
-	color: ${({ look }) => (look === 'primary' ? theme.onPrimary : look === 'danger' ? theme.danger : theme.text)};
+	border: 2px solid ${({ look }) => (look === 'primary' ? theme.accent : look === 'danger' ? 'transparent' : theme.primary)};
+	background: ${({ look }) => (look === 'primary' ? theme.accent : look === 'danger' ? 'transparent' : theme.field)};
+	color: ${({ look }) => (look === 'primary' ? theme.text : look === 'danger' ? theme.danger : theme.primary)};
 	font-weight: ${({ look }) => (look === 'primary' ? 600 : 'inherit')};
+	box-shadow: ${({ look }) => (look === 'primary' ? theme.accentGlow : 'none')};
 `;
 
 export const fieldCss = css`
 	box-sizing: border-box;
 	min-height: var(--ble-control);
 	padding: 0 8px;
-	border: 1px solid ${theme.line};
-	border-radius: 6px;
+	border: 2px solid ${theme.line};
+	border-radius: 4px;
 	background: ${theme.field};
 	color: ${theme.text};
 	font: inherit;

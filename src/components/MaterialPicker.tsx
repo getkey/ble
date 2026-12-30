@@ -6,30 +6,47 @@ import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
 import { useLayout, type LayoutKind } from '../hooks/useLayout';
 import { useMaterialLabel } from '../hooks/useLabels';
 import { pickMaterial } from '../store/index';
+import { BlockType } from '../types/entity';
 import { MATERIALS, Tool, materialFor, toolHasMaterial, type Material } from '../types/tool';
+import { getLineColor, getStrokeColor, hexToString } from '../utils/color';
 import Choice, { Option } from './Choice';
 import { MaterialIcon } from './icons';
+import { materialColors } from './look';
 import { Panel, theme } from './ui';
 
-const activeCss = `
+/** Each looks like a block of its material does in the level */
+const blockCss = `
+	border-radius: 2px;
+	border: 2px solid ${theme.cardLine};
+	background: ${theme.field};
+	pointer-events: auto;
+
+	${Object.entries(materialColors).map(([material, color]) => `&:has([value=${material}]) {
+		border-color: ${hexToString(getLineColor(color))};
+		background: ${hexToString(getStrokeColor(color))};
+	}`).join('\n')}
 	&:has(:checked) {
-		background: ${theme.line};
-		box-shadow: inset 0 0 0 1px ${theme.primary};
+		box-shadow: 0 0 0 2px ${theme.onPrimary}, 0 0 0 4px ${theme.primary}, 0 0 14px 4px rgba(0, 224, 224, 0.6);
 	}
 `;
 
 /** Icons with their names beside them, in a list (desktop) or two columns (a phone held sideways) */
-const List = styled(Panel)`
+const List = styled.div`
 	flex: none;
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	gap: 7px;
+	padding: 4px;
+
+	& > :has([value=paint]) {
+		margin-block-start: 6px;
+	}
 `;
-const TwoColumns = styled(Panel)`
+const TwoColumns = styled.div`
 	flex: none;
 	display: grid;
 	grid-template-columns: auto auto;
-	gap: 2px;
+	gap: 7px;
 	padding: 4px;
 `;
 const NamedItem = styled(Option)`
@@ -38,35 +55,33 @@ const NamedItem = styled(Option)`
 	justify-content: flex-start;
 	gap: 6px;
 	white-space: nowrap;
-	${activeCss}
+	${blockCss}
 
 	[dir=rtl] & {
 		padding: 0 6px 0 10px;
-	}
-	&:has([value=paint]) {
-		margin-block-start: 6px;
 	}
 `;
 
 /** Names under the icons, sharing a line (a phone held upright) */
 const Line = styled.div`
 	display: flex;
-	gap: 2px;
+	gap: 4px;
+	padding: 5px 4px;
 	overflow-x: auto;
 `;
 const StackedItem = styled(Option)`
 	flex: 1 0 auto;
-	min-width: 48px;
+	min-width: 40px;
 	height: 46px;
-	padding: 0 3px;
+	padding: 0 2px;
 	flex-direction: column;
 	gap: 1px;
 	font-size: 11px;
 	white-space: nowrap;
-	${activeCss}
+	${blockCss}
 
 	&:has([value=paint]) {
-		margin-inline-start: 6px;
+		margin-inline-start: 2px;
 	}
 `;
 
@@ -74,13 +89,14 @@ const StackedItem = styled(Option)`
 const Icons = styled.div`
 	flex: none;
 	display: flex;
-	gap: 2px;
+	gap: 6px;
+	padding: 4px;
 `;
 const IconItem = styled(Option)`
 	flex: none;
-	width: var(--ble-control);
-	height: var(--ble-control);
-	${activeCss}
+	width: calc(var(--ble-control) - 2px);
+	height: calc(var(--ble-control) - 2px);
+	${blockCss}
 
 	&:has([value=paint]) {
 		margin-inline-start: 8px;
@@ -112,7 +128,7 @@ export const MaterialChoice: FunctionComponent<Props> = ({ look, value, withPain
 		label: label(material),
 		content: (
 			<>
-				<MaterialIcon material={material} />
+				{material !== BlockType.normal && <MaterialIcon material={material} />}
 				{named && <span>{label(material)}</span>}
 			</>
 		),

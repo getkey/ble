@@ -13,7 +13,7 @@ import OpacityParam from './OpacityParam';
 import StaticChoice from './StaticChoice';
 import TextParam from './TextParam';
 import TextureMirroringParam from './TextureMirroringParam';
-import { Panel, TextButton, theme } from './ui';
+import { Panel, TextButton } from './ui';
 import ZOrderParam from './ZOrderParam';
 
 const Drawer = styled(Panel)`
@@ -26,7 +26,6 @@ const Drawer = styled(Panel)`
 	display: flex;
 	flex-direction: column;
 	gap: 4px;
-	border-color: ${theme.accent};
 
 	/* at the side, where it leaves the middle of the level in view (upright there's only room above the bar) */
 	&.desktop, &.sideways {

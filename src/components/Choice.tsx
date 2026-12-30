@@ -70,8 +70,8 @@ export const SegmentGroup = styled.div`
 	flex: none;
 	display: flex;
 	gap: 2px;
-	border-radius: 6px;
-	background: ${theme.raised};
+	border-radius: 4px;
+	box-shadow: inset 0 0 0 2px ${theme.primary};
 `;
 
 export const SegmentItem = styled(Option)`
@@ -80,10 +80,12 @@ export const SegmentItem = styled(Option)`
 	padding: 0 9px;
 	gap: 6px;
 	border-radius: 4px;
+	color: ${theme.primary};
 	white-space: nowrap;
 
 	&:has(:checked) {
 		background: ${theme.primary};
 		color: ${theme.onPrimary};
+		font-weight: 600;
 	}
 `;

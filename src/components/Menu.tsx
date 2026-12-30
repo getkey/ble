@@ -26,10 +26,10 @@ const Popup = styled.div`
 	display: flex;
 	flex-direction: column;
 	padding: 4px;
-	background: ${theme.panel};
+	background: ${theme.onPrimary};
 	color: ${theme.text};
-	border: 1px solid ${theme.line};
-	border-radius: 8px;
+	border: 2px solid ${theme.primary};
+	border-radius: 6px;
 	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
 
 	/* a phone held sideways: a long menu in two columns */

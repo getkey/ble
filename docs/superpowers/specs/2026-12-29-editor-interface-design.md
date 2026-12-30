@@ -13,7 +13,7 @@ What is on screen is for someone making their first level. Regulars, whose level
 - A block of any material takes one drag, and its material can be changed afterwards.
 - Everything works with one or two fingers, without a keyboard.
 - It fits a phone held either way, including on Poki, where the game already insets the editor for Poki's button.
-- It looks like the game.
+- It looks like the game: its font, solid icons, black cards with 2 px cyan outlines, glow, pink for what to press next and for the selection. Tools show what they add as it looks in the level, and materials look like blocks. No thin grey panels or line icons: testers found that generic.
 
 ## Not in this work
 

@@ -24,7 +24,7 @@ function makeTileTexture(renderer: Renderer, gridCellSize: number, lineWidth: nu
 	graphics
 		.rect(0, 0, lineWidth, gridCellSize)
 		.rect(lineWidth, 0, Math.max(0, gridCellSize - lineWidth), lineWidth)
-		.fill({ color: 0xffffff, alpha: 0.25 });
+		.fill({ color: 0x00ffff, alpha: 0.18 });
 
 	const texture = renderer.generateTexture({
 		target: graphics,

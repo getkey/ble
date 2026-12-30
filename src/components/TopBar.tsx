@@ -21,13 +21,18 @@ const Bar = styled.div`
 	z-index: 2;
 	flex: none;
 	box-sizing: border-box;
-	min-height: 40px;
+	min-height: 42px;
 	padding: 0 8px;
 	display: flex;
 	align-items: center;
 	gap: 4px;
-	background: ${theme.panel};
-	border-bottom: 1px solid ${theme.raised};
+	background: ${theme.onPrimary};
+	border-bottom: 2px solid ${theme.raised};
+
+	/* like the buttons over the level in the game */
+	& > button:not([data-main]), & > div > button {
+		border: 2px solid ${theme.primary};
+	}
 
 	&.phone {
 		min-height: 46px;
@@ -39,7 +44,7 @@ const Bar = styled.div`
 const NameInput = styled.input`
 	${fieldCss}
 	flex: 0 1 200px;
-	min-width: 60px;
+	min-width: 40px;
 	font-weight: 600;
 
 	.phone > & {
@@ -55,17 +60,6 @@ const Hint = styled.div`
 	white-space: nowrap;
 	text-align: center;
 	color: ${theme.muted};
-`;
-
-const TestButton = styled(TextButton)`
-	background: ${theme.accentStrong};
-	font-weight: 600;
-`;
-
-const UploadButton = styled(TextButton)`
-	background: transparent;
-	border: 2px solid ${theme.primary};
-	color: ${theme.primary};
 `;
 
 const TopBar: FunctionComponent = () => {
@@ -111,13 +105,13 @@ const TopBar: FunctionComponent = () => {
 			<Hint>{layout === 'desktop' && (drawing ? t('hint_drawing') : t(hintKeys[tool]))}</Hint>
 			<EditorMenu levelFile={levelFile} />
 			{levelFile.upload && layout !== 'upright' && (
-				<UploadButton type="button" onClick={levelFile.upload}>{t('upload')}</UploadButton>
+				<TextButton type="button" onClick={levelFile.upload}>{t('upload')}</TextButton>
 			)}
 			{levelFile.test && (
-				<TestButton type="button" onClick={levelFile.test}>
+				<TextButton type="button" look="primary" data-main onClick={levelFile.test}>
 					<FontAwesomeIcon icon={faPlay} />
 					{t('test')}
-				</TestButton>
+				</TextButton>
 			)}
 		</Bar>
 	);

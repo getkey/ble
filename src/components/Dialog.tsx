@@ -14,8 +14,8 @@ const Frame = styled.dialog`
 	overflow-y: auto;
 	background: ${theme.panel};
 	color: ${theme.text};
-	border: 1px solid ${theme.line};
-	border-radius: 8px;
+	border: 2px solid ${theme.primary};
+	border-radius: 6px;
 
 	&::backdrop {
 		background: rgba(0, 0, 0, 0.5);
@@ -29,7 +29,8 @@ const Heading = styled.div`
 
 	h2 {
 		margin: 0;
-		font-size: 1.15em;
+		font-size: 1.3em;
+		text-shadow: ${theme.glow};
 		font-weight: 600;
 	}
 `;

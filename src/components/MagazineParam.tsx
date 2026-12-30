@@ -73,7 +73,7 @@ const Tile = styled.button<{ empty?: boolean }>`
 	font-size: 16px;
 	color: ${theme.text};
 	background: ${theme.raised};
-	border: 1px ${({ empty }) => (empty ? `dashed ${lineStrong}` : `solid ${line}`)};
+	border: 2px ${({ empty }) => (empty ? `dashed ${lineStrong}` : `solid ${line}`)};
 	border-radius: 4px;
 	&:hover {
 		border-color: ${lineStrong};

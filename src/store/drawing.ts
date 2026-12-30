@@ -164,18 +164,6 @@ export function finishDrawing(options?: { discard?: boolean; nextTool?: Tool }) 
 	};
 }
 
-/** Goes on drawing the polygon `entityId`, new points going after its selected corner, or else its last one. */
-export function startAddingCorners(entityId: string) {
-	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {
-		const entity = selectLevel(getState()).entities.find((e) => e.id === entityId);
-		if (!entity || !isPolygonEntity(entity)) return;
-		const { vertexSelectionIds } = getState().editor;
-		dispatch(selectAndCleanEntities([entityId]));
-		dispatch(setMode(EditorMode.addVertex));
-		dispatch(startDraft(draftOrPending(null, entity, vertexSelectionIds)!));
-	};
-}
-
 /** Drops the drawing (a polygon being edited stays as it was); redo brings it back. */
 export function cancelDrawing() {
 	return (dispatch: EditorDispatch, getState: () => EditorRootState) => {

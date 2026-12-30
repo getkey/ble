@@ -7,7 +7,7 @@ import { createTestStore, renderInEditor } from '../test/renderInEditor';
 import type { LayoutKind } from '../hooks/useLayout';
 import { setMaterial, setSelection, setVertexSelection } from '../store/editorSlice';
 import { createDefaultEntity, hoppiAmmo } from '../store/geometry';
-import { addShape, createEntityAt, pickTool, placeVertexAt, selectCanUndo, selectLevel, type EditorStore } from '../store/index';
+import { addShape, createEntityAt, pickTool, placeVertexAt, selectCanUndo, selectLevel, startEditingPolygon, type EditorStore } from '../store/index';
 import { undo } from '../store/levelSlice';
 import type { BlockEntity, EditorEntity, HoppiEntity } from '../store/types';
 import { EditorMode } from '../types/editor';
@@ -206,8 +206,7 @@ describe('selection bar', () => {
 		expect(maybe('spinbutton', 'Layer')).toBeNull();
 		more();
 		screen.getByRole('spinbutton', { name: 'Layer' });
-		fireEvent.click(button('Add corners'));
-		expect(store.getState().editor.draft?.entityId).toBe('a');
+		act(() => { store.dispatch(startEditingPolygon('a', { x: 0, y: 0 })); });
 		expect(button('Remove last corner')).toBeDefined();
 		expect(maybe('button', 'Duplicate')).toBeNull();
 	});
@@ -284,14 +283,6 @@ describe('selection bar', () => {
 		fireEvent.change(language, { target: { value: 'en' } });
 		write('Text (English)', '');
 		expect(copy()).toEqual({ en: '' });
-	});
-
-	test('Add corners is on the bar of a shape alone', () => {
-		const store = select([block('a'), block('b')]);
-		expect(maybe('button', 'Add corners')).toBeNull();
-		act(() => { store.dispatch(setSelection(['a'])); });
-		fireEvent.click(button('Add corners'));
-		expect(store.getState().editor).toMatchObject({ mode: EditorMode.addVertex, draft: { entityId: 'a' } });
 	});
 
 	test('several shapes: no active choice when they differ, one undo step for all', () => {

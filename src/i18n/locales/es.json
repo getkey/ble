@@ -1,5 +1,4 @@
 {
-	"add_corners": "Añadir esquinas",
 	"alert_invalid_elements": "Error: tu nivel contiene elementos no válidos. ¡Únete a https://discord.gg/KEb4wSN para pedir ayuda!\n\n{{error}}",
 	"alert_invalid_file": "Archivo no válido",
 	"alert_invalid_level": "Nivel no válido: {{error}}",

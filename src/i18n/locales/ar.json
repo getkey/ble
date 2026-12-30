@@ -1,5 +1,4 @@
 {
-	"add_corners": "إضافة زوايا",
 	"alert_invalid_elements": "خطأ: تحتوي مرحلتك على عناصر غير صالحة. انضم إلى https://discord.gg/KEb4wSN للمساعدة!\n\n{{error}}",
 	"alert_invalid_file": "ملف غير صالح",
 	"alert_invalid_level": "مرحلة غير صالحة: {{error}}",

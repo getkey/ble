@@ -9,7 +9,7 @@ import { initLevelWasmSync } from '../utils/level';
 import { initPrefabWasmSync } from '../utils/serialization';
 import { editorToast } from '../utils/toast';
 import { exportValidLevel } from '../utils/snapshot';
-import { MAX_SCALE, MIN_SCALE, restoreMode, setMode, setSelection, setSelectSeveral, setTool, setMaterial, setVertexSelection, worldToScreen } from './editorSlice';
+import { MAX_SCALE, MIN_SCALE, restoreMode, setMode, setSelection, setSelectSeveral, setTool, setMaterial, worldToScreen } from './editorSlice';
 import { createDefaultEntity, entityAsAabb } from './geometry';
 import {
 	addShape,
@@ -29,7 +29,7 @@ import {
 	placeVertexAt,
 	selectLevel,
 	selectSelectedEntities,
-	startAddingCorners,
+	startEditingPolygon,
 	type EditorStore,
 } from './index';
 import { addEntities, insertVertex, reorderEntities, setEntitiesMaterial, setEntitiesStatic, undo } from './levelSlice';
@@ -198,11 +198,10 @@ describe('tools', () => {
 		expect(store.getState().editor.draft?.vertices).toHaveLength(3);
 	});
 
-	test('adding corners goes on after the selected corner, and ends back on the same tool', () => {
+	test('adding corners goes into the edge clicked, and ends back on the same tool', () => {
 		const store = storeWith([square('a', 0)]);
 		store.dispatch(setSelection(['a']));
-		store.dispatch(setVertexSelection({ entityIds: ['a'], vertexIds: ['a0'] }));
-		store.dispatch(startAddingCorners('a'));
+		store.dispatch(startEditingPolygon('a', { x: 30, y: 0 }));
 		expect(store.getState().editor).toMatchObject({ mode: EditorMode.addVertex, draft: { entityId: 'a', anchorId: 'a0' } });
 		store.dispatch(placeVertexAt({ x: 30, y: -60 }));
 		store.dispatch(finishDrawing());

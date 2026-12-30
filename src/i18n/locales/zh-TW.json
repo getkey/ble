@@ -1,5 +1,4 @@
 {
-	"add_corners": "新增角點",
 	"alert_invalid_elements": "錯誤：你的關卡包含無效元素。請前往 https://discord.gg/KEb4wSN 尋求協助！\n\n{{error}}",
 	"alert_invalid_file": "無效檔案",
 	"alert_invalid_level": "無效關卡：{{error}}",

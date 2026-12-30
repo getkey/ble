@@ -3,7 +3,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
 	faArrowPointer,
 	faClone,
-	faDrawPolygon,
 	faEllipsis,
 	faHouse,
 	faObjectGroup,
@@ -28,7 +27,6 @@ const solid = {
 	delete: faTrash,
 	several: faObjectGroup,
 	close: faXmark,
-	add_corners: faDrawPolygon,
 	[Tool.select]: faArrowPointer,
 } as const;
 

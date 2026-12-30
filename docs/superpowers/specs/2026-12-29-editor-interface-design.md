@@ -77,9 +77,9 @@ The bar shows, from the start: what is selected, its main options, Fixed or Loos
 
 | Selected | In the bar | Under More options |
 | --- | --- | --- |
-| Shape | Material, Add corners, Fixed or Loose | Layer |
+| Shape | Material, Fixed or Loose | Layer |
 | Circle | Material, Fixed or Loose | Layer |
-| Paint | Material, Add corners | Colour, opacity, layer |
+| Paint | Material | Colour, opacity, layer |
 | Hoppi | Ammo | Fixed or Loose, angle, layer with the camera tip |
 | Door | Leads to, Fixed or Loose | Opens to the right, angle, layer |
 | Text | The language, and the text in it, starting with English | Size, align, colour, opacity, angle, layer |
@@ -91,7 +91,7 @@ The bar shows, from the start: what is selected, its main options, Fixed or Loos
 - **Duplicate** copies the selection one grid cell to the right and up (20 without a grid) and selects the copies. It does not use the clipboard. The copies go on top, in the same order.
 - **Front and back** move the selection together and keep its own order. Moving a Hoppi to the back can change which Hoppi holds the camera, so the camera tip stays.
 - **A selected corner** adds a "Delete corner" button to the bar. The Delete key keeps working.
-- **Add corners** starts drawing into the shape, like double-clicking it does today. A shape alone also has a small handle in the middle of each edge of at least 48 px: dragging it puts a corner there, and a mouse click on it draws into that edge.
+- **Adding corners** has no button. A shape alone has a small handle in the middle of each edge of at least 48 px: dragging it puts a corner there, and a mouse click on it draws into that edge, like double-clicking the shape does.
 - **A circle's edge** has a handle: dragging it sets the radius, through the grid point under the pointer. There is no radius field.
 - **Text:** the bar's field takes several lines, in the language picked beside it. Languages that have a text are marked and come first; typing adds one, emptying removes it (except English). The level format requires English, and the game falls back to it, so a level maker who writes one language writes it there, as today.
 - Every change is one undo step, also on several objects. Typing in a field or dragging a slider is one step, as today.

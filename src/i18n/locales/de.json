@@ -1,5 +1,4 @@
 {
-	"add_corners": "Ecken hinzufügen",
 	"alert_invalid_elements": "Fehler: Dein Level enthält ungültige Elemente. Komm auf https://discord.gg/KEb4wSN für Hilfe!\n\n{{error}}",
 	"alert_invalid_file": "Ungültige Datei",
 	"alert_invalid_level": "Ungültiges Level: {{error}}",

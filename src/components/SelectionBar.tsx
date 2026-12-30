@@ -5,8 +5,8 @@ import styled from '@emotion/styled';
 import { useEditorDispatch, useEditorSelector } from '../hooks/useEditorStore';
 import { useLayout } from '../hooks/useLayout';
 import { setMaterial, setSelectSeveral } from '../store/editorSlice';
-import { entityLabelKey, isPolygonEntity } from '../store/geometry';
-import { commonMaterial, commonStatic, duplicateSelection, removeVerticesChecked, selectSelectedEntities, startAddingCorners } from '../store/index';
+import { entityLabelKey } from '../store/geometry';
+import { commonMaterial, commonStatic, duplicateSelection, removeVerticesChecked, selectSelectedEntities } from '../store/index';
 import { removeEntities, reorderEntities, setEntitiesMaterial } from '../store/levelSlice';
 import type { EditorEntity } from '../store/types';
 import { toolHasMaterial } from '../types/tool';
@@ -17,7 +17,7 @@ import { MaterialChoice } from './MaterialPicker';
 import MoreOptions from './MoreOptions';
 import StaticChoice from './StaticChoice';
 import { TextField } from './TextParam';
-import { Divider, IconButton, Panel, TextButton, theme } from './ui';
+import { Divider, IconButton, Panel, TextButton } from './ui';
 
 const Bar = styled(Panel)`
 	flex: none;
@@ -60,14 +60,6 @@ const Actions = styled.div`
 	}
 `;
 
-/** On a phone held upright: the options and what must stay beside them */
-const TopLine = styled.div`
-	flex: none;
-	display: flex;
-	align-items: center;
-	gap: 2px;
-`;
-
 const Name = styled.div`
 	flex: none;
 	max-width: 100%;
@@ -86,12 +78,6 @@ const Name = styled.div`
 		font-size: 12px;
 		line-height: 1.2;
 	}
-`;
-
-const AddCornersButton = styled(TextButton)`
-	gap: 6px;
-	padding: 0 10px 0 8px;
-	color: ${theme.primary};
 `;
 
 /** What matters most about the selection: its material, Hoppi's ammo, where a door leads, what a text says */
@@ -155,7 +141,6 @@ const SelectionBar: FunctionComponent = () => {
 	// a Hoppi's is under More options: it's loose in nearly every level
 	// and next to Delete corner there's no room for it upright
 	const showStatic = isStatic !== undefined && single?.kind !== 'hoppi' && !(upright && cornerIds.length > 0);
-	const isPolygon = single !== null && isPolygonEntity(single);
 	const showOptions = single !== null || commonMaterial(selected) !== undefined;
 
 	const options = (showOptions || layout === 'sideways') && (
@@ -165,23 +150,15 @@ const SelectionBar: FunctionComponent = () => {
 			<MainOption selected={selected} ids={ids} />
 		</Options>
 	);
-	const AddButton = layout === 'desktop' ? AddCornersButton : IconButton;
-	const addCorners = isPolygon && (
-		<AddButton type="button" aria-label={t('add_corners')} title={t('add_corners')} onClick={() => dispatch(startAddingCorners(single.id))}>
-			<Icon name="add_corners" />
-			{layout === 'desktop' && t('add_corners')}
-		</AddButton>
-	);
 
 	return (
 		<Fragment>
 			{moreOpen && hasMore && <MoreOptions selected={selected} />}
 			<Bar className={upright ? 'upright' : undefined} role="group" aria-label={name}>
 				{layout === 'desktop' && <Name>{name}</Name>}
-				{upright ? showOptions && <TopLine>{options}{addCorners}</TopLine> : options}
+				{options}
 				<Actions>
 					{upright && cornerIds.length === 0 && <Name>{name}</Name>}
-					{!upright && addCorners}
 					{cornerIds.length > 0 && (
 						<TextButton type="button" look="danger" onClick={() => dispatch(removeVerticesChecked(cornerIds))}>
 							{t('delete_corner')}

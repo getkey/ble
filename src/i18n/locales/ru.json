@@ -1,5 +1,4 @@
 {
-	"add_corners": "Добавить углы",
 	"alert_invalid_elements": "Ошибка: ваш уровень содержит недопустимые элементы. Зайдите на https://discord.gg/KEb4wSN за помощью!\n\n{{error}}",
 	"alert_invalid_file": "Недопустимый файл",
 	"alert_invalid_level": "Недопустимый уровень: {{error}}",

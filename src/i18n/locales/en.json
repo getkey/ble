@@ -1,5 +1,4 @@
 {
-	"add_corners": "Add corners",
 	"alert_invalid_elements": "Error: your level contains invalid elements. Come to https://discord.gg/KEb4wSN for help!\n\n{{error}}",
 	"alert_invalid_file": "Invalid file",
 	"alert_invalid_level": "Invalid level: {{error}}",

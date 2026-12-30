@@ -1,5 +1,4 @@
 {
-	"add_corners": "Ajouter des coins",
 	"alert_invalid_elements": "Erreur : votre niveau contient des éléments invalides. Rejoignez https://discord.gg/KEb4wSN pour obtenir de l’aide !\n\n{{error}}",
 	"alert_invalid_file": "Fichier invalide",
 	"alert_invalid_level": "Niveau invalide : {{error}}",

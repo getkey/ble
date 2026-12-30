@@ -1,5 +1,4 @@
 {
-	"add_corners": "Adicionar cantos",
 	"alert_invalid_elements": "Erro: seu nível contém elementos inválidos. Entre em https://discord.gg/KEb4wSN para obter ajuda!\n\n{{error}}",
 	"alert_invalid_file": "Arquivo inválido",
 	"alert_invalid_level": "Nível inválido: {{error}}",

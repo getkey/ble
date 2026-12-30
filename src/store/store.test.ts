@@ -865,6 +865,15 @@ describe('Snapshot serialization & wasm validation', () => {
 		expect(serialized.entities).toHaveLength(sampleLevel.entities.length);
 	});
 
+	test('the default level is sent to the game exactly as it is, whatever the grid', () => {
+		// its cube lands on Hoppi's head, centred: moving the level, even by whole cells, changes the physics' rounding
+		// and where the cube lands
+		const { entities } = deserializeLevel(sampleLevel as Record<string, unknown>);
+		for (const cell of [60, 50, 7, 0]) {
+			expect(normalizedEntities(entities, cell).offset).toEqual({ x: 0, y: 0 });
+		}
+	});
+
 	test('prefab serializePrefab/deserializePrefab round-trips through the prefab wasm and the validator', async () => {
 		const levelState = deserializeLevel(sampleLevel as Record<string, unknown>);
 		const serialized = serializeLevel(levelState);

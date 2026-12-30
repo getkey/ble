@@ -29,11 +29,6 @@ const Bar = styled.div`
 	background: ${theme.onPrimary};
 	border-bottom: 2px solid ${theme.raised};
 
-	/* like the buttons over the level in the game */
-	& > button:not([data-main]), & > div > button {
-		border: 2px solid ${theme.primary};
-	}
-
 	&.phone {
 		min-height: 46px;
 		padding: 0 6px;
@@ -108,7 +103,7 @@ const TopBar: FunctionComponent = () => {
 				<TextButton type="button" onClick={levelFile.upload}>{t('upload')}</TextButton>
 			)}
 			{levelFile.test && (
-				<TextButton type="button" look="primary" data-main onClick={levelFile.test}>
+				<TextButton type="button" look="primary" onClick={levelFile.test}>
 					<FontAwesomeIcon icon={faPlay} />
 					{t('test')}
 				</TextButton>

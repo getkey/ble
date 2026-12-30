@@ -20,7 +20,7 @@ const Drawer = styled(Panel)`
 	flex: 0 1 auto;
 	min-height: 0;
 	width: 320px;
-	max-width: 100%;
+	max-width: calc(100% - 16px);
 	padding: 6px 10px;
 	overflow-y: auto;
 	display: flex;
@@ -66,7 +66,7 @@ const MoreOptions: FunctionComponent<{ selected: EditorEntity[] }> = ({ selected
 	const ids = selected.map((e) => e.id);
 
 	return (
-		<Drawer className={layout} role="group" aria-label={t('more_options')}>
+		<Drawer className={`more ${layout}`} role="group" aria-label={t('more_options')}>
 			{entity?.kind === 'hoppi' && <StaticChoice ids={ids} isStatic={entity.params.isStatic} />}
 			{entity?.kind === 'text' && <TextParam entityId={entity.id} params={entity.params} />}
 			{entity?.kind === 'door' && <TextureMirroringParam entityId={entity.id} rightFacing={entity.params.rightFacing} />}

@@ -1,4 +1,5 @@
-/** The look shared by the editor's bars: the game's black cards with cyan outlines, and pink for what to press next */
+/** The look shared by the editor's bars: the game's black cards, cyan and glow, and pink for what to press next.
+ * Only what's on has an outline (and windows that open over the rest): outlines inside outlines get busy. */
 
 import { css } from '@emotion/react';
 import styled from '@emotion/styled';
@@ -8,8 +9,6 @@ export const theme = {
 	field: '#121f1f',
 	raised: '#1e3333',
 	line: '#2f4a4a',
-	/** the game's outline of a card that isn't lit up */
-	cardLine: '#5a6b6b',
 	text: '#ffffff',
 	muted: '#a9c0c0',
 	primary: '#00ffff',
@@ -69,9 +68,8 @@ export const controlCss = css`
 
 export const Panel = styled.div`
 	box-sizing: border-box;
-	padding: 4px;
+	padding: 5px;
 	background: ${theme.panel};
-	border: 2px solid ${theme.primary};
 	border-radius: 6px;
 	pointer-events: auto;
 `;
@@ -103,8 +101,7 @@ export const TextButton = styled.button<{ look?: 'primary' | 'danger' }>`
 	justify-content: center;
 	gap: 8px;
 	white-space: nowrap;
-	border: 2px solid ${({ look }) => (look === 'primary' ? theme.accent : look === 'danger' ? 'transparent' : theme.primary)};
-	background: ${({ look }) => (look === 'primary' ? theme.accent : look === 'danger' ? 'transparent' : theme.field)};
+	background: ${({ look }) => (look === 'primary' ? theme.accent : look === 'danger' ? 'transparent' : theme.raised)};
 	color: ${({ look }) => (look === 'primary' ? theme.text : look === 'danger' ? theme.danger : theme.primary)};
 	font-weight: ${({ look }) => (look === 'primary' ? 600 : 'inherit')};
 	box-shadow: ${({ look }) => (look === 'primary' ? theme.accentGlow : 'none')};
@@ -114,7 +111,7 @@ export const fieldCss = css`
 	box-sizing: border-box;
 	min-height: var(--ble-control);
 	padding: 0 8px;
-	border: 2px solid ${theme.line};
+	border: 1px solid ${theme.line};
 	border-radius: 4px;
 	background: ${theme.field};
 	color: ${theme.text};

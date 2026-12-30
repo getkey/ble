@@ -14,19 +14,22 @@ import { MaterialIcon } from './icons';
 import { materialColors } from './look';
 import { Panel, theme } from './ui';
 
-/** Each looks like a block of its material does in the level */
+/** Each in its material's colour, the picked one outlined and glowing like it is in the level */
 const blockCss = `
 	border-radius: 2px;
-	border: 2px solid ${theme.cardLine};
-	background: ${theme.field};
+	border: 2px solid transparent;
+	background: ${theme.raised};
 	pointer-events: auto;
 
 	${Object.entries(materialColors).map(([material, color]) => `&:has([value=${material}]) {
-		border-color: ${hexToString(getLineColor(color))};
 		background: ${hexToString(getStrokeColor(color))};
+	}
+	&:has([value=${material}]:checked) {
+		border-color: ${hexToString(getLineColor(color))};
+		box-shadow: 0 0 10px ${hexToString(getLineColor(color))}99;
 	}`).join('\n')}
-	&:has(:checked) {
-		box-shadow: 0 0 0 2px ${theme.onPrimary}, 0 0 0 4px ${theme.primary}, 0 0 14px 4px rgba(0, 224, 224, 0.6);
+	&:has([value=paint]:checked) {
+		border-color: ${theme.text};
 	}
 `;
 
@@ -35,8 +38,7 @@ const List = styled.div`
 	flex: none;
 	display: flex;
 	flex-direction: column;
-	gap: 7px;
-	padding: 4px;
+	gap: 4px;
 
 	& > :has([value=paint]) {
 		margin-block-start: 6px;
@@ -46,8 +48,7 @@ const TwoColumns = styled.div`
 	flex: none;
 	display: grid;
 	grid-template-columns: auto auto;
-	gap: 7px;
-	padding: 4px;
+	gap: 4px;
 `;
 const NamedItem = styled(Option)`
 	min-height: var(--ble-control);
@@ -66,7 +67,7 @@ const NamedItem = styled(Option)`
 const Line = styled.div`
 	display: flex;
 	gap: 4px;
-	padding: 5px 4px;
+	padding: 3px;
 	overflow-x: auto;
 `;
 const StackedItem = styled(Option)`
@@ -89,8 +90,7 @@ const StackedItem = styled(Option)`
 const Icons = styled.div`
 	flex: none;
 	display: flex;
-	gap: 6px;
-	padding: 4px;
+	gap: 4px;
 `;
 const IconItem = styled(Option)`
 	flex: none;
@@ -157,7 +157,7 @@ const MaterialPicker: FunctionComponent = () => {
 			onChange={(next) => dispatch(pickMaterial(next))}
 		/>
 	);
-	return layout === 'upright' ? <Panel>{choice}</Panel> : choice;
+	return layout === 'upright' ? <Panel className="upright">{choice}</Panel> : choice;
 };
 
 export default MaterialPicker;

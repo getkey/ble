@@ -8,6 +8,7 @@ import GridControls from './GridControls';
 import MaterialPicker from './MaterialPicker';
 import SelectionBar from './SelectionBar';
 import ToolRail from './ToolRail';
+import { theme } from './ui';
 
 /** Covers the canvas without catching what's meant for it: only the panels in it do */
 const Layer = styled.div`
@@ -40,6 +41,20 @@ const Bottom = styled.div`
 	justify-content: flex-end;
 	gap: 6px;
 
+	/* the bar goes on from the row of tools under it: one bar, not two */
+	&.upright {
+		inset: 8px 0 0;
+		gap: 0;
+
+		& > .upright:not([class~=more]) {
+			width: 100%;
+			border-radius: 0;
+			background: ${theme.onPrimary};
+		}
+		& > .more {
+			margin-bottom: 8px;
+		}
+	}
 	&.sideways {
 		inset: 6px 6px max(6px, env(safe-area-inset-bottom));
 	}

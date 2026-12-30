@@ -71,7 +71,7 @@ export const SegmentGroup = styled.div`
 	display: flex;
 	gap: 2px;
 	border-radius: 4px;
-	box-shadow: inset 0 0 0 2px ${theme.primary};
+	background: ${theme.raised};
 `;
 
 export const SegmentItem = styled(Option)`

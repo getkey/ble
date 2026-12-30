@@ -21,9 +21,9 @@ const activeCss = `
 	}
 `;
 
-/** Like the game's list of levels: a card each, the one that's on lit up */
+/** A card each, the one that's on lit up */
 const cardCss = `
-	border: 2px solid ${theme.cardLine};
+	border: 2px solid transparent;
 	background: ${theme.panel};
 	pointer-events: auto;
 `;
@@ -69,7 +69,6 @@ const Row = styled.div`
 	display: flex;
 	gap: 2px;
 	background: ${theme.onPrimary};
-	border-top: 2px solid ${theme.raised};
 `;
 const RowItem = styled(Option)`
 	flex: 1 1 40px;

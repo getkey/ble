@@ -63,6 +63,5 @@ const root = createRoot(document.getElementById('app-container')!);
 root.render(
 	<StrictMode>
 		<StandaloneApp />
-		<div className="crt" />
 	</StrictMode>,
 );

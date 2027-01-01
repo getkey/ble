@@ -1,8 +1,9 @@
 //! Validation of the levels players make (and of prefabs, the editor's reusable groups of entities).
 //!
 //! The rules are bombhopperio-level-tools' JSON schema and polygon checks, as published in 0.13.4 (the version the
-//! API and the editor run), kept identical so that a level is accepted exactly when it was before. The differences are in reporting: every problem is listed, each with the JSON pointer
-//! of where it is, instead of the first one.
+//! API and the editor run), kept identical so that a level is accepted exactly when it was before, but for one rule
+//! added since: no empty slots after Hoppi's last shot. The other differences are in reporting: every problem is listed,
+//! each with the JSON pointer of where it is, instead of the first one.
 //!
 //! Levels saved before these rules may not pass (blocks with an `angle`, door destinations that aren't level ids): read
 //! those with [`crate::Level`], which is lenient.
@@ -418,6 +419,13 @@ impl Validator {
 									"must be one of: grenade, bullet, empty",
 								);
 							}
+						}
+						// the next shot is stored last, so the last one is first
+						if slots.first().is_some_and(|slot| slot == "empty") {
+							self.issue(
+								&format!("{magazine_path}/0"),
+								"must not be empty: nothing is shot after it",
+							);
 						}
 					}
 					None => self.issue(&magazine_path, "must be an array"),

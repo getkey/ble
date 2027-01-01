@@ -15,6 +15,7 @@ import { editorI18n, isRtlLanguage, resolveLanguage } from '../i18n';
 import { setFontLoaded, setPosition, setScale, startScale } from '../store/editorSlice';
 import { getEditorStore, loadLevelAndCenter, type EditorStore } from '../store/index';
 import { loadEditorFont } from '../utils/font';
+import { skipRenderWhileLost } from '../utils/graphicsLoss';
 import { initLevelWasm } from '../utils/level';
 import { EDITOR_TOAST_CONTAINER } from '../utils/toast';
 import Overlays from './Overlays';
@@ -94,6 +95,7 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 	}, [dispatch, store, viewCenter]);
 
 	const handleInit = useCallback((app: PixiApplication) => {
+		skipRenderWhileLost(app);
 		setCanvas(app.canvas);
 	}, []);
 

@@ -1,0 +1,102 @@
+# Tests every pull request and every push to master; a push to master also deploys editor.bombhopper.io.
+# GitLab only mirrors this repository: its pipelines count against the game's 400 minutes a month, these are free.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+# a newer push to a pull request replaces its running tests; a deploy is never cut short
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      RUSTUP_TOOLCHAIN: "1.99"
+      WASM_BINDGEN_VERSION: "0.2.130" # the version crates/level-wasm/Cargo.toml pins
+      BINARYEN_VERSION: "133"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install the Rust tools
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+          mkdir -p "$HOME/.local/bin"
+          curl -sSfL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${WASM_BINDGEN_VERSION}/wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
+            | tar xz -C "$HOME/.local/bin" --strip-components=1 "wasm-bindgen-${WASM_BINDGEN_VERSION}-x86_64-unknown-linux-musl/wasm-bindgen"
+          curl -sSfL "https://github.com/WebAssembly/binaryen/releases/download/version_${BINARYEN_VERSION}/binaryen-version_${BINARYEN_VERSION}-x86_64-linux.tar.gz" \
+            | tar xz -C "$HOME/.local/bin" --strip-components=2 "binaryen-version_${BINARYEN_VERSION}/bin/wasm-opt"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: cargo test --locked
+      - name: Build the wasm the editor uses (src/generated/)
+        run: crates/level-wasm/build.sh
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:prod
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'push'
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # editor.bombhopper.io is served by the Cloudflare Pages project bombhopper-editor.
+  # Needs the repository secret CLOUDFLARE_API_TOKEN (Pages edit) and the repository variable CLOUDFLARE_ACCOUNT_ID.
+  deploy:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://editor.bombhopper.io
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      # Vite's hashed files are cached for good; everything else (index.html, static files) is revalidated every time
+      - name: Write the headers
+        run: |
+          cat > dist/_headers <<'EOF'
+          /assets/*
+            Cache-Control: public, max-age=31536000, immutable
+          https://:project.pages.dev/*
+            X-Robots-Tag: noindex
+          https://:version.:project.pages.dev/*
+            X-Robots-Tag: noindex
+          EOF
+      # as a JSON string: the action splits its command on spaces, and understands quotes escaped with a backslash
+      - name: Quote the commit's title
+        id: commit
+        env:
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: echo "title=$(jq -n 'env.MESSAGE | split("\n")[0]')" >> "$GITHUB_OUTPUT"
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4.173.1"
+          command: >-
+            pages deploy dist/ --project-name bombhopper-editor --branch master
+            --commit-hash ${{ github.sha }} --commit-message ${{ steps.commit.outputs.title }}

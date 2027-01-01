@@ -28,3 +28,7 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"
+
+# the "decompression bomb" test packs 17 MB (crates/level/tests/prefab.rs): 12 s unoptimised, under 1 s like this
+[profile.dev.package.lzma-rust2]
+opt-level = 3

@@ -60,6 +60,7 @@
 	"magazine_add": "Добавить выстрел",
 	"magazine_caption": "Выстрелы, с первого до последнего",
 	"magazine_empty_hint": "Пусто: клик, который ничего не выпускает",
+	"magazine_empty_last_hint": "Исчезнет, если после него нет выстрела",
 	"magazine_keys": "Нажмите b, g или e, чтобы добавить бомбу, гранату или пустой выстрел; Backspace удаляет последний",
 	"magazine_remove": "Удалить выстрел {{position}}",
 	"material_bouncy": "Прыгучий",

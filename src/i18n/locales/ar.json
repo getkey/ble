@@ -60,6 +60,7 @@
 	"magazine_add": "إضافة طلقة",
 	"magazine_caption": "الطلقات، من الأولى إلى الأخيرة",
 	"magazine_empty_hint": "فارغة: نقرة لا تطلق شيئًا",
+	"magazine_empty_last_hint": "تختفي إن لم تتبعها طلقة",
 	"magazine_keys": "اكتب b أو g أو e لإضافة قنبلة أو قنبلة يدوية أو طلقة فارغة؛ مفتاح Backspace يحذف الأخيرة",
 	"magazine_remove": "إزالة الطلقة {{position}}",
 	"material_bouncy": "مطاطي",

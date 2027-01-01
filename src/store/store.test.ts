@@ -28,7 +28,7 @@ import {
 	normalizedEntities,
 	selectionAsAabb,
 } from './geometry';
-import { doorDestinationRegex, type BlockEntity } from './types';
+import { doorDestinationRegex, type BlockEntity, type HoppiEntity } from './types';
 import { levelStorageKey } from '../config';
 import { exportableLevel } from '../utils/snapshot';
 import { getStorage, setStorage } from '../utils/storage';
@@ -368,6 +368,32 @@ describe('Selection pruning & entity/vertex operations', () => {
 		store.dispatch(setHoppiAmmo({ id: hoppi.id, ammo: { magazine: [] } }));
 		expect(hoppiAmmo(params())).toEqual({ magazine: [] });
 		expect(() => validateLevel(exportableLevel(selectLevel(store.getState())))).not.toThrow();
+	});
+
+	test('empty slots after the last shot go when Hoppi is deselected, and never leave the editor', () => {
+		const { bullet, grenade, empty } = AmmoType;
+		const store = createEditorStore();
+		const hoppi = createDefaultEntity(AddType.player, { x: 0, y: 0 }, 60);
+		store.dispatch(addEntities([hoppi]));
+		const magazine = () => hoppiAmmo((selectLevel(store.getState()).entities.find(({ id }) => id === hoppi.id) as HoppiEntity).params);
+		const exported = () => exportableLevel(selectLevel(store.getState())).entities.at(-1)!.params;
+		const write = (shots: AmmoType[]) => {
+			store.dispatch(selectAndCleanEntities([hoppi.id]));
+			store.dispatch(setHoppiAmmo({ id: hoppi.id, ammo: { magazine: shots } }));
+		};
+
+		write([empty, bullet, empty, grenade, empty, empty]);
+		// still there while the magazine is written: another shot may follow
+		expect(magazine()).toEqual({ magazine: [empty, bullet, empty, grenade, empty, empty] });
+		// (the level stores the first shot last)
+		expect(exported()).toMatchObject({ magazine: [grenade, empty, bullet, empty] });
+		store.dispatch(selectAndCleanEntities([]));
+		expect(magazine()).toEqual({ magazine: [empty, bullet, empty, grenade] });
+
+		write([empty, empty]);
+		expect(exported()).toMatchObject({ magazine: [] });
+		store.dispatch(selectAndCleanEntities([]));
+		expect(magazine()).toEqual({ magazine: [] });
 	});
 
 	test('moveSlot moves a slot to an insertion point', () => {

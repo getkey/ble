@@ -60,6 +60,7 @@
 	"magazine_add": "添加一发",
 	"magazine_caption": "射击顺序，从第一发到最后一发",
 	"magazine_empty_hint": "空：点击不发射任何东西",
+	"magazine_empty_last_hint": "后面没有弹药时会消失",
 	"magazine_keys": "输入 b、g 或 e 添加炸弹、手榴弹或空发；退格键删除最后一发",
 	"magazine_remove": "移除第 {{position}} 发",
 	"material_bouncy": "弹力",

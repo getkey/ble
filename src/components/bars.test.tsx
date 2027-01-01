@@ -181,6 +181,16 @@ describe('undo steps and keys of fields that go away', () => {
 		expect(hoppiAmmo((entitiesOf(store)[0] as HoppiEntity).params)).toEqual({ magazine: [AmmoType.bullet] });
 	});
 
+	test('an empty slot after the last shot says that it goes away', () => {
+		select([entity(AddType.player, 'h')]);
+		fireEvent.click(radio('Limited'));
+		const strip = screen.getByRole('group', { name: /shot/i });
+		for (const key of ['e', 'b', 'e']) fireEvent.keyDown(strip, { key });
+		const hints = ['2: Empty', '4: Empty'].map((name) => button(name).title);
+		expect(hints[0]).toBe('Empty: a click that fires nothing');
+		expect(hints[1]).toBe('Goes away unless a shot follows it');
+	});
+
 	test('More options closes with a new selection, and stays while the same is selected', () => {
 		const store = select([block('a'), block('b')]);
 		act(() => { store.dispatch(setSelection(['a'])); });

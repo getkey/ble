@@ -13,7 +13,7 @@ import { faPlus, faXmark } from '@fortawesome/free-solid-svg-icons';
 
 import { ammoLabelKeys } from '../aliases';
 import { useEditorDispatch } from '../hooks/useEditorStore';
-import { moveSlot } from '../store/geometry';
+import { moveSlot, trimMagazine } from '../store/geometry';
 import { setHoppiAmmo } from '../store/levelSlice';
 import { AmmoType } from '../types/entity';
 import AmmoIcon from './AmmoIcon';
@@ -189,6 +189,8 @@ const MagazineParam: FunctionComponent<Props> = ({ entityId, magazine }) => {
 	const append = (ammo: AmmoType): void => set([...magazine, ammo]);
 	const removeAt = (index: number): void => set(magazine.filter((_, i) => i !== index));
 	const cycleAt = (index: number): void => set(magazine.map((ammo, i) => (i === index ? cycle[ammo] : ammo)));
+	/** How many slots stay when Hoppi is deselected: not the empty ones after the last shot */
+	const kept = trimMagazine([...magazine].reverse()).length;
 	const label = (ammo: AmmoType): string => t(ammoLabelKeys[ammo]);
 
 	/**
@@ -315,7 +317,7 @@ const MagazineParam: FunctionComponent<Props> = ({ entityId, magazine }) => {
 						ref={(el) => { tiles.current[index] = el; }}
 						type="button"
 						empty={ammo === AmmoType.empty}
-						title={ammo === AmmoType.empty ? t('magazine_empty_hint') : label(ammo)}
+						title={index >= kept ? t('magazine_empty_last_hint') : ammo === AmmoType.empty ? t('magazine_empty_hint') : label(ammo)}
 						aria-label={`${index + 1}: ${label(ammo)}`}
 						onClick={onTileClick(index)}
 						onKeyDown={onTileKeyDown(index)}

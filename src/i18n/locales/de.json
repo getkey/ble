@@ -60,6 +60,7 @@
 	"magazine_add": "Schuss hinzufügen",
 	"magazine_caption": "Schüsse, vom ersten zum letzten",
 	"magazine_empty_hint": "Leer: ein Klick, der nichts abfeuert",
+	"magazine_empty_last_hint": "Verschwindet, wenn kein Schuss darauf folgt",
 	"magazine_keys": "Tippe b, g oder e, um eine Bombe, Granate oder einen leeren Schuss hinzuzufügen; Rücktaste entfernt den letzten",
 	"magazine_remove": "Schuss {{position}} entfernen",
 	"material_bouncy": "Sprung",

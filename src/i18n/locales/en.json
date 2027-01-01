@@ -60,6 +60,7 @@
 	"magazine_add": "Add a shot",
 	"magazine_caption": "Shots, first to last",
 	"magazine_empty_hint": "Empty: a click that fires nothing",
+	"magazine_empty_last_hint": "Goes away unless a shot follows it",
 	"magazine_keys": "Type b, g or e to add a bomb, grenade or empty shot; Backspace removes the last one",
 	"magazine_remove": "Remove shot {{position}}",
 	"material_bouncy": "Bouncy",

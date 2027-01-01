@@ -60,6 +60,7 @@
 	"magazine_add": "Ajouter un tir",
 	"magazine_caption": "Tirs, du premier au dernier",
 	"magazine_empty_hint": "Vide : un clic qui ne tire rien",
+	"magazine_empty_last_hint": "Disparaît si aucun tir ne le suit",
 	"magazine_keys": "Tapez b, g ou e pour ajouter une bombe, une grenade ou un tir vide ; Retour arrière retire le dernier",
 	"magazine_remove": "Retirer le tir {{position}}",
 	"material_bouncy": "Rebond",

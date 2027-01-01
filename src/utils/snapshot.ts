@@ -271,14 +271,28 @@ export function exportableLevel(level: LevelState): SerializedLevel {
 	return serializeLevel({ ...level, name: level.name === '' ? DEFAULT_LEVEL_NAME : level.name, entities });
 }
 
+/** Raw entities with their magazines trimmed: they could end with empty slots before the validator refused it */
+export function withTrimmedMagazines(entities: unknown): unknown {
+	if (!Array.isArray(entities)) return entities;
+	return entities.map((entity: { params?: { magazine?: unknown } } | null) => {
+		const magazine = entity?.params?.magazine;
+		if (!Array.isArray(magazine)) return entity;
+		return { ...entity, params: { ...entity?.params, magazine: trimMagazine(magazine) } };
+	});
+}
+
 /**
- * A level from outside the editor (file, localStorage, host): timings clamped, validated, then made editable.
+ * A level from outside the editor (file, localStorage, host): what older editors allowed (long timings, empty last
+ * slots) put right, validated, then made editable.
  * Throws an InvalidLevelError listing every problem if it's invalid.
  */
 export function parseLevel(raw: unknown): LevelState {
-	const clamped = withClampedTimings(raw);
-	validateLevel(clamped);
-	return deserializeLevel(clamped as Record<string, unknown>);
+	let level = withClampedTimings(raw);
+	if (typeof level === 'object' && level !== null && 'entities' in level) {
+		level = { ...level, entities: withTrimmedMagazines(level.entities) };
+	}
+	validateLevel(level);
+	return deserializeLevel(level as Record<string, unknown>);
 }
 
 /** exportableLevel, validated: throws an InvalidLevelError if something in it is still invalid */

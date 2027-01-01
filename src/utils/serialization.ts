@@ -3,6 +3,7 @@
 import type { SyncInitInput } from '../generated/prefab/prefab';
 import type { SerializedEntity } from '../types/snapshot';
 import { validatePrefab } from './level';
+import { withTrimmedMagazines } from './snapshot';
 
 type PrefabModule = typeof import('../generated/prefab/prefab');
 
@@ -42,7 +43,7 @@ export async function deserializePrefab(prefab: string): Promise<Array<Serialize
 		// wasm-bindgen throws the Rust error as a string
 		throw err instanceof Error ? err : new Error(String(err));
 	}
-	const entities: unknown = JSON.parse(json);
+	const entities = withTrimmedMagazines(JSON.parse(json));
 	validatePrefab(entities);
 	return entities as Array<SerializedEntity>;
 }

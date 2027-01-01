@@ -8,9 +8,9 @@ import { nanoid } from 'nanoid';
 
 import { AddType, AmmoType, BlockType } from '../types/entity';
 import { Tool } from '../types/tool';
-import { initLevelWasmSync, MAX_TIMING, validateLevel } from '../utils/level';
+import { initLevelWasmSync, InvalidLevelError, MAX_TIMING, validateLevel } from '../utils/level';
 import { deserializePrefab, initPrefabWasmSync, serializePrefab } from '../utils/serialization';
-import { deserializeLevel, serializeEntity, serializeLevel } from '../utils/snapshot';
+import { deserializeLevel, parseLevel, serializeEntity, serializeLevel } from '../utils/snapshot';
 import {
 	setTool,
 	setMode,
@@ -898,6 +898,17 @@ describe('Snapshot serialization & wasm validation', () => {
 		for (const cell of [60, 50, 7, 0]) {
 			expect(normalizedEntities(entities, cell).offset).toEqual({ x: 0, y: 0 });
 		}
+	});
+
+	test('levels and prefabs made before empty last slots were refused open without them', async () => {
+		const hoppi = (magazine: string[]) => ({ type: 'player', params: { x: 0, y: 0, angle: 0, magazine } });
+		const old = { name: 'Old', timings: [2, 1], entities: [hoppi(['empty', 'empty', 'bullet', 'empty', 'grenade']), hoppi(['empty'])] };
+		const magazines = [{ params: { magazine: ['bullet', 'empty', 'grenade'] } }, { params: { magazine: [] } }];
+		expect(() => validateLevel(old)).toThrow();
+		expect(serializeLevel(parseLevel(old)).entities).toMatchObject(magazines);
+		expect(await deserializePrefab(await serializePrefab(old.entities as never))).toMatchObject(magazines);
+		// what isn't a level is still reported, not crashed on
+		expect(() => parseLevel({ name: 'x', timings: [2, 1], entities: [null, { params: { magazine: 3 } }] })).toThrow(InvalidLevelError);
 	});
 
 	test('prefab serializePrefab/deserializePrefab round-trips through the prefab wasm and the validator', async () => {

@@ -151,6 +151,13 @@ fn apply(document: &mut Value, change: &Change) {
 	}
 }
 
+/// Whether a magazine has empty slots after the last shot (the next shot is stored last).
+fn has_empty_last_slot(level: &Value) -> bool {
+	level["entities"]
+		.as_array()
+		.is_some_and(|entities| entities.iter().any(|e| e["params"]["magazine"][0] == "empty"))
+}
+
 #[test]
 fn levels_like_level_tools() {
 	let cases: LevelCases = serde_json::from_str(&fixture("levels.json")).unwrap();
@@ -178,6 +185,13 @@ fn levels_like_level_tools() {
 		}
 
 		let result = validate_level(&document);
+		// the one rule level-tools doesn't have (tests/magazine.rs)
+		if case.valid && has_empty_last_slot(&document) {
+			if result.is_ok() {
+				failures.push(format!("level {i} ({}): has an empty last slot, but is accepted", case.base));
+			}
+			continue;
+		}
 		let agrees = match &result {
 			Ok(version) => case.valid && case.format_version == Some(*version),
 			Err(_) => !case.valid,

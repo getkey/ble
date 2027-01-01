@@ -20,7 +20,9 @@ import {
 	isPolygonValid,
 	isPolygonValidAfterMerge,
 	mergeRedundantVerticesInPlace,
+	isFiniteHoppiParams,
 	isPolygonEntity,
+	trimMagazine,
 	type HoppiAmmo,
 	translateEntityInPlace,
 } from './geometry';
@@ -102,6 +104,8 @@ function cleanEntityInPlace(level: Draft<LevelState>, entityId: string): void {
 		if (!hasText) {
 			level.entities.splice(index, 1);
 		}
+	} else if (entity.kind === 'hoppi' && isFiniteHoppiParams(entity.params) && entity.params.magazine[0] === AmmoType.empty) {
+		entity.params.magazine = trimMagazine(entity.params.magazine);
 	}
 }
 

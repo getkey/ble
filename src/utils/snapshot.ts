@@ -4,7 +4,7 @@ import { DEFAULT_LEVEL_NAME } from '../config';
 import { AmmoType, BlockType } from '../types/entity';
 import type { Align, SerializedEntity, SerializedLevel } from '../types/snapshot';
 import { clampTiming, validateLevel, withClampedTimings } from './level';
-import { cleanPolygonInPlace, isFiniteHoppiParams, isPolygonValid } from '../store/geometry';
+import { cleanPolygonInPlace, isFiniteHoppiParams, isPolygonValid, trimMagazine } from '../store/geometry';
 import type { EditorEntity, LevelState, Vertex } from '../store/types';
 
 
@@ -247,8 +247,8 @@ export function serializeLevel(level: LevelState): SerializedLevel {
 
 /**
  * The level as it may leave the editor (file, localStorage, host): polygons are cleaned the way deselecting cleans
- * them (redundant vertices, from imported levels), texts with no copy are left out, and an empty name becomes the
- * default one. The level never holds an invalid polygon (the drawing in progress is kept outside it); one would be
+ * them (redundant vertices, from imported levels), texts with no copy are left out, as are the empty slots after
+ * Hoppi's last shot, and an empty name becomes the default one. The level never holds an invalid polygon (the drawing in progress is kept outside it); one would be
  * left out rather than make the whole level invalid.
  * Doesn't modify `level`.
  */
@@ -261,6 +261,8 @@ export function exportableLevel(level: LevelState): SerializedLevel {
 			entities.push({ ...entity, params: { ...entity.params, vertices } } as EditorEntity);
 		} else if (entity.kind === 'text') {
 			if (Object.values(entity.params.copy).some((text) => text !== '')) entities.push(entity);
+		} else if (entity.kind === 'hoppi' && isFiniteHoppiParams(entity.params)) {
+			entities.push({ ...entity, params: { ...entity.params, magazine: trimMagazine(entity.params.magazine) } });
 		} else {
 			entities.push(entity);
 		}

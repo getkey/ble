@@ -35,6 +35,15 @@ export function hoppiAmmo(params: HoppiEntity['params']): HoppiAmmo {
 	return isFiniteHoppiParams(params) ? { magazine: [...params.magazine].reverse() } : { infinite: params.infiniteAmmo };
 }
 
+/**
+ * A stored magazine (next shot last) without the empty slots after its last shot: clicking them does the same as
+ * clicking with no ammo left
+ */
+export function trimMagazine(magazine: readonly AmmoType[]): AmmoType[] {
+	const last = magazine.findIndex((slot) => slot !== AmmoType.empty);
+	return last === -1 ? [] : magazine.slice(last);
+}
+
 export function entityLabelKey(entity: EditorEntity): string {
 	switch (entity.kind) {
 		case 'block':

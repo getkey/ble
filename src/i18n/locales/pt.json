@@ -60,6 +60,7 @@
 	"magazine_add": "Adicionar um disparo",
 	"magazine_caption": "Disparos, do primeiro ao último",
 	"magazine_empty_hint": "Vazio: um clique que não dispara nada",
+	"magazine_empty_last_hint": "Desaparece se nenhum disparo vier depois",
 	"magazine_keys": "Digite b, g ou e para adicionar uma bomba, uma granada ou um disparo vazio; Backspace remove o último",
 	"magazine_remove": "Remover o disparo {{position}}",
 	"material_bouncy": "Elástico",

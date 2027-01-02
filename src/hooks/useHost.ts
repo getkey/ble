@@ -1,11 +1,12 @@
 import { createContext, useContext } from 'react';
 
+import type { HostDraft } from '../drafts/library';
 import type { SerializedLevel } from '../types/snapshot';
 
 export type EditorHostCallbacks = {
 	onHome?: () => void;
-	onTest?: (level: SerializedLevel) => void;
-	onUpload?: (level: SerializedLevel) => void;
+	onTest?: (level: SerializedLevel, draft: HostDraft) => void;
+	onUpload?: (level: SerializedLevel, draft: HostDraft) => void;
 };
 
 export const EditorHostContext = createContext<EditorHostCallbacks>({});

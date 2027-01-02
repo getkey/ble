@@ -139,12 +139,6 @@ export const levelSlice = createSlice({
 			state.present = action.payload;
 			levelHistory.clearHistory(state);
 		},
-		/** Replaces the level as an undoable action (used when importing a JSON file) */
-		replaceLevel: groupedUndoable((level, action: PayloadAction<LevelState>) => {
-			level.name = action.payload.name;
-			level.timings = action.payload.timings;
-			level.entities = action.payload.entities;
-		}),
 		clearLevel: groupedUndoableVoid((level) => {
 			if (level.entities.length === 0 && level.name === DEFAULT_LEVEL_NAME && level.timings[0] === 0 && level.timings[1] === 0) {
 				return;
@@ -415,7 +409,6 @@ export const {
 	undo,
 	redo,
 	loadLevel,
-	replaceLevel,
 	clearLevel,
 	setLevelName,
 	set2StarsTime,

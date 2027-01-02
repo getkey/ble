@@ -12,7 +12,13 @@ export const doorHeight = 160;
 
 export const hoppiSize = 40;
 
+/** the only level the editor kept before it had drafts */
 export const levelStorageKey = 'level';
+export const levelTakenOverStorageKey = 'levelTakenOver';
+/** the id of the draft to start with */
+export const currentDraftStorageKey = 'currentDraft';
+/** edits the closing page may not have had the time to save */
+export const unsavedDraftStorageKey = 'unsavedDraft';
 export const gridCellSizeStorageKey = 'gridCellSize';
 
 /** A level's name when it has none (new, or emptied: the level format needs one) */

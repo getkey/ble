@@ -1,32 +1,15 @@
-/** Thunks that combine several actions: loading, adding, selecting, removing */
+/** Thunks that combine several actions: adding, selecting, removing */
 
 import { editorI18n } from '../i18n';
 import { EditorMode } from '../types/editor';
 import type IPoint from '../types/point';
 import { Tool, addTypeFor } from '../types/tool';
 import { editorToast } from '../utils/toast';
-import { parseLevel } from '../utils/snapshot';
-import { setMode, setPosition, setSelection, setTool, startDraft } from './editorSlice';
-import { createDefaultEntity, isPolygonEntity, viewCenterFor } from './geometry';
-import { addEntities, cleanEntities, loadLevel, removeVertices } from './levelSlice';
-import type { LevelState } from './types';
+import { setMode, setSelection, setTool, startDraft } from './editorSlice';
+import { createDefaultEntity, isPolygonEntity } from './geometry';
+import { addEntities, cleanEntities, removeVertices } from './levelSlice';
 import type { EditorDispatch, EditorRootState } from './index';
 import { selectLevel } from './selectors';
-
-export function loadLevelAndCenter(rawLevel: Record<string, unknown>) {
-	return (dispatch: EditorDispatch) => {
-		let levelState: LevelState;
-		try {
-			levelState = parseLevel(rawLevel);
-		} catch (err) {
-			console.error(err);
-			editorToast.error(editorI18n.t('alert_invalid_level', { error: err instanceof Error ? err.message : String(err) }));
-			return;
-		}
-		dispatch(loadLevel(levelState));
-		dispatch(setPosition(viewCenterFor(levelState.entities)));
-	};
-}
 
 /** A click with the Shape tool starts a drawing; with Hoppi, Door or Text it adds one and goes back to Select. */
 export function createEntityAt(pos: IPoint) {

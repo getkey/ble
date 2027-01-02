@@ -7,13 +7,16 @@ import { ToastContainer, Zoom } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 
 import '../global.css';
+import { getEditor, type DraftLibrary } from '../drafts/library';
+import { DraftLibraryContext } from '../hooks/useDrafts';
 import { useEditorInteractions } from '../hooks/useEditorInteractions';
 import { EditorReduxContext, useEditorDispatch } from '../hooks/useEditorStore';
 import { EditorHostContext, type EditorHostCallbacks } from '../hooks/useHost';
+import { useInitialLevel } from '../hooks/useInitialLevel';
 import { LayoutContext, useMeasuredLayout } from '../hooks/useLayout';
 import { editorI18n, isRtlLanguage, resolveLanguage } from '../i18n';
 import { setFontLoaded, setPosition, setScale, startScale } from '../store/editorSlice';
-import { getEditorStore, loadLevelAndCenter, type EditorStore } from '../store/index';
+import type { EditorStore } from '../store/index';
 import { loadEditorFont } from '../utils/font';
 import { skipRenderWhileLost } from '../utils/graphicsLoss';
 import { initLevelWasm } from '../utils/level';
@@ -25,10 +28,18 @@ import TopBar from './TopBar';
 import './pixiExtend';
 
 export type EditorProps = EditorHostCallbacks & {
-	/** Optional level JSON to load into the editor (e.g. opened from a community level list). */
+	/**
+	 * Optional level JSON to open in the editor (e.g. from a community level list), as a draft of its own: it doesn't
+	 * replace what was there.
+	 */
 	initialLevel?: Record<string, unknown>;
-	/** Stable key for `initialLevel` (e.g. levelId) so returning from Play doesn't overwrite edits or re-prompt. */
+	/** Stable key for `initialLevel` (e.g. levelId) so returning from Play doesn't open it again. */
 	initialLevelKey?: string;
+	/**
+	 * Where `initialLevel` is from, in the host's own words: the user's changed draft of the same origin opens instead,
+	 * and `onTest` and `onUpload` get it back. Without one, the level is a new one.
+	 */
+	initialLevelOrigin?: string;
 	/** Optional BCP 47 language code from a host app (falls back to ?lng= and navigator.languages). */
 	language?: string;
 	/**
@@ -39,17 +50,16 @@ export type EditorProps = EditorHostCallbacks & {
 	viewCenter?: { x: number; y: number };
 };
 
-let lastLoadedInitialKey: string | undefined;
-
 type InnerProps = {
 	store: EditorStore;
 	initialLevel?: Record<string, unknown>;
 	initialLevelKey?: string;
+	initialLevelOrigin?: string;
 	viewCenter?: { x: number; y: number };
 	host: EditorHostCallbacks;
 };
 
-const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initialLevelKey, viewCenter, host }) => {
+const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initialLevelKey, initialLevelOrigin, viewCenter, host }) => {
 	const { t, i18n } = useTranslation();
 	const dispatch = useEditorDispatch();
 	const rootRef = useRef<HTMLDivElement | null>(null);
@@ -78,14 +88,7 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 		};
 	}, [dispatch]);
 
-	useEffect(() => {
-		if (!initialLevel || !initialLevelKey) return;
-		if (initialLevelKey === lastLoadedInitialKey) return;
-		lastLoadedInitialKey = initialLevelKey;
-		if (window.confirm(t('confirm_overwrite_level'))) {
-			dispatch(loadLevelAndCenter(initialLevel));
-		}
-	}, [dispatch, initialLevel, initialLevelKey, t]);
+	useInitialLevel(initialLevel, initialLevelKey, initialLevelOrigin);
 
 	useEffect(() => {
 		if (!viewCenter) return;
@@ -141,13 +144,14 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 export const Editor: FunctionComponent<EditorProps> = ({
 	initialLevel,
 	initialLevelKey,
+	initialLevelOrigin,
 	language,
 	viewCenter,
 	onHome,
 	onTest,
 	onUpload,
 }) => {
-	const [store, setStore] = useState<EditorStore | null>(null);
+	const [editor, setEditor] = useState<{ store: EditorStore; library: DraftLibrary } | null>(null);
 	const [wasmError, setWasmError] = useState<string | null>(null);
 	const targetLanguage = resolveLanguage(undefined, undefined, language);
 
@@ -160,8 +164,9 @@ export const Editor: FunctionComponent<EditorProps> = ({
 	useEffect(() => {
 		let active = true;
 		initLevelWasm()
-			.then(() => {
-				if (active) setStore(getEditorStore());
+			.then(getEditor)
+			.then((opened) => {
+				if (active) setEditor(opened);
 			})
 			.catch((err: unknown) => {
 				if (active) setWasmError(err instanceof Error ? err.message : String(err));
@@ -187,20 +192,23 @@ export const Editor: FunctionComponent<EditorProps> = ({
 			</I18nextProvider>
 		);
 	}
-	if (!store) {
+	if (!editor) {
 		return <div className="ble-editor" lang={targetLanguage} dir={dir} />;
 	}
 
 	return (
 		<I18nextProvider i18n={editorI18n}>
-			<Provider context={EditorReduxContext} store={store}>
-				<EditorInner
-					store={store}
-					initialLevel={initialLevel}
-					initialLevelKey={initialLevelKey}
-					viewCenter={viewCenter}
-					host={host}
-				/>
+			<Provider context={EditorReduxContext} store={editor.store}>
+				<DraftLibraryContext.Provider value={editor.library}>
+					<EditorInner
+						store={editor.store}
+						initialLevel={initialLevel}
+						initialLevelKey={initialLevelKey}
+						initialLevelOrigin={initialLevelOrigin}
+						viewCenter={viewCenter}
+						host={host}
+					/>
+				</DraftLibraryContext.Provider>
 			</Provider>
 		</I18nextProvider>
 	);

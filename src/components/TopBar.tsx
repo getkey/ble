@@ -1,4 +1,4 @@
-import React, { type FunctionComponent } from 'react';
+import React, { useState, type FunctionComponent } from 'react';
 import { useTranslation } from 'react-i18next';
 import styled from '@emotion/styled';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -12,6 +12,7 @@ import { useLevelFile } from '../hooks/useLevelFile';
 import { useUndoGroupHandlers } from '../hooks/useUndoGroupHandlers';
 import { editorRedo, editorUndo, selectCanUndo, selectEditorCanRedo, selectLevel } from '../store/index';
 import { setLevelName } from '../store/levelSlice';
+import DraftsDialog from './DraftsDialog';
 import EditorMenu from './EditorMenu';
 import { Icon } from './icons';
 import { IconButton, TextButton, fieldCss, theme } from './ui';
@@ -70,6 +71,7 @@ const TopBar: FunctionComponent = () => {
 	const canUndo = useEditorSelector(selectCanUndo) || drawing;
 	const canRedo = useEditorSelector(selectEditorCanRedo);
 	const undoGroup = useUndoGroupHandlers();
+	const [draftsOpen, setDraftsOpen] = useState(false);
 
 	return (
 		<Bar className={layout === 'desktop' ? undefined : 'phone'}>
@@ -78,6 +80,9 @@ const TopBar: FunctionComponent = () => {
 					<Icon name="home" />
 				</IconButton>
 			)}
+			<IconButton type="button" aria-label={t('drafts')} title={t('drafts')} aria-haspopup="dialog" onClick={() => setDraftsOpen(true)}>
+				<Icon name="drafts" />
+			</IconButton>
 			<NameInput
 				type="text"
 				value={name}
@@ -108,6 +113,7 @@ const TopBar: FunctionComponent = () => {
 					{t('test')}
 				</TextButton>
 			)}
+			{draftsOpen && <DraftsDialog onClose={() => setDraftsOpen(false)} />}
 		</Bar>
 	);
 };

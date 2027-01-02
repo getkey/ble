@@ -52,6 +52,7 @@ const StandaloneApp: FunctionComponent = () => {
 		<Editor
 			initialLevel={initialLevel}
 			initialLevelKey={initialLevelKey}
+			initialLevelOrigin={initialLevelKey && `level:${initialLevelKey}`}
 			onHome={inIframe ? () => postMessage({ type: 'home' }) : undefined}
 			onTest={inIframe ? (level) => postMessage({ type: 'loadLevel', level }) : undefined}
 			onUpload={inIframe ? (level) => postMessage({ type: 'uploadLevel', level }) : undefined}

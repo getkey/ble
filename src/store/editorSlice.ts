@@ -12,7 +12,6 @@ import {
 	loadLevel,
 	redo,
 	removeEntities,
-	replaceLevel,
 	undo,
 } from './levelSlice';
 
@@ -350,11 +349,6 @@ export const editorSlice = createSlice({
 				state.position = { x: 0, y: 0 };
 			})
 			.addCase(loadLevel, (state) => {
-				dropDraft(state);
-				state.selectionIds = [];
-				state.vertexSelectionIds = [];
-			})
-			.addCase(replaceLevel, (state) => {
 				dropDraft(state);
 				state.selectionIds = [];
 				state.vertexSelectionIds = [];

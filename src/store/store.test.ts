@@ -29,19 +29,14 @@ import {
 	selectionAsAabb,
 } from './geometry';
 import { doorDestinationRegex, type BlockEntity, type HoppiEntity } from './types';
-import { levelStorageKey } from '../config';
 import { exportableLevel } from '../utils/snapshot';
-import { getStorage, setStorage } from '../utils/storage';
 import {
 	createEditorStore,
-	LEVEL_SAVE_DELAY_MS,
 	editorRedo,
 	editorUndo,
 	selectEditorCanRedo,
 	finishDrawing,
 	getPlacement,
-	loadInitialLevelFromStorage,
-	loadLevelAndCenter,
 	pasteFromClipboard,
 	placeVertexAt,
 	removeLastDrawnVertex,
@@ -112,8 +107,8 @@ function square(origin: { x: number; y: number }, size: number): BlockEntity {
 }
 
 /** Starts drawing a normal block at `start` in an empty level, like clicking with the add tool. */
-function startDrawing(start: { x: number; y: number }, persist = false): { store: Store; draftId: string } {
-	const store = createEditorStore({ persist, initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
+function startDrawing(start: { x: number; y: number }): { store: Store; draftId: string } {
+	const store = createEditorStore({ initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
 	store.dispatch(setTool(Tool.shape));
 	store.dispatch(createEntityAt(start));
 	return { store, draftId: store.getState().editor.draft!.entityId };
@@ -807,58 +802,6 @@ describe('Polygons always stay valid', () => {
 		expect(() => validateLevel(exportableLevel(selectLevel(store.getState())))).not.toThrow();
 	});
 
-	test('drawings in progress are never exported or persisted', () => {
-		vi.useFakeTimers();
-		const { store, draftId } = startDrawing({ x: 0, y: 0 }, true);
-		draw(store, [{ x: 120, y: 0 }]);
-		vi.runAllTimers();
-		expect(exportableLevel(selectLevel(store.getState())).entities).toEqual([]);
-		expect((getStorage(levelStorageKey) as { entities: unknown[] } | null)?.entities ?? []).toEqual([]);
-
-		draw(store, [{ x: 120, y: 120 }]);
-		vi.runAllTimers();
-		expect((getStorage(levelStorageKey) as { entities: unknown[] } | null)?.entities ?? []).toEqual([]);
-		store.dispatch(finishDrawing());
-		vi.runAllTimers();
-		vi.useRealTimers();
-		const persisted = getStorage(levelStorageKey) as { entities: unknown[] };
-		expect(persisted.entities).toHaveLength(1);
-		expect(() => validateLevel(persisted)).not.toThrow();
-		expect(blockVertices(store, draftId)).toHaveLength(3);
-	});
-
-	test('autosave waits for the edits to settle', () => {
-		vi.useFakeTimers();
-		const savedBefore = getStorage(levelStorageKey);
-		const store = createEditorStore({ persist: true, initialLevel: { name: 'Saved', timings: [0, 0], entities: [] } });
-		const block = square({ x: 0, y: 0 }, 120);
-		store.dispatch(addEntities([block]));
-		// a drag: many changes, no save yet
-		store.dispatch(startUndoGroup());
-		for (let i = 1; i <= 20; i++) store.dispatch(moveEntities({ ids: [block.id], dx: 1, dy: 0 }));
-		store.dispatch(stopUndoGroup());
-		expect(getStorage(levelStorageKey)).toEqual(savedBefore);
-		vi.advanceTimersByTime(LEVEL_SAVE_DELAY_MS);
-		vi.useRealTimers();
-		const persisted = getStorage(levelStorageKey) as { entities: Array<{ params: { vertices: Array<{ x: number }> } }> };
-		expect(persisted.entities[0]!.params.vertices.map((v) => v.x)).toEqual(block.params.vertices.map((v) => v.x + 20));
-	});
-
-	test('an emptied level name still autosaves and exports, with the default name', () => {
-		vi.useFakeTimers();
-		const store = createEditorStore({ persist: true, initialLevel: { name: 'Mine', timings: [0, 0], entities: [] } });
-		store.dispatch(setLevelName(''));
-		store.dispatch(addEntities([square({ x: 0, y: 0 }, 120)]));
-		vi.runAllTimers();
-		vi.useRealTimers();
-		const persisted = getStorage(levelStorageKey) as { name: string; entities: unknown[] };
-		expect(persisted.name).toBe('My level');
-		expect(persisted.entities).toHaveLength(1);
-		expect(() => validateLevel(exportableLevel(selectLevel(store.getState())))).not.toThrow();
-		// the field itself stays empty while typing
-		expect(selectLevel(store.getState()).name).toBe('');
-	});
-
 	test('a circle radius <= 0 is refused', () => {
 		const store = createEditorStore({ initialLevel: { name: 'Test', timings: [0, 0], entities: [] } });
 		const ball = createDefaultEntity(AddType.normalBall, { x: 0, y: 0 }, 60);
@@ -867,16 +810,6 @@ describe('Polygons always stay valid', () => {
 		store.dispatch(setEntityRadius({ id: ball.id, radius: Number.NaN }));
 		const after = selectLevel(store.getState()).entities.find((e) => e.id === ball.id);
 		expect(after?.kind === 'ball' ? after.params.radius : undefined).toBe(30);
-	});
-
-	test('an invalid host level is not loaded', () => {
-		const store = createEditorStore({ initialLevel: { name: 'Keep', timings: [0, 0], entities: [] } });
-		store.dispatch(loadLevelAndCenter({
-			name: 'Bad',
-			timings: [0, 0],
-			entities: [{ type: 'normal', params: { isStatic: true, vertices: [{ x: 0, y: 0 }, { x: 1, y: 0 }] } }],
-		}));
-		expect(selectLevel(store.getState()).name).toBe('Keep');
 	});
 });
 
@@ -1006,36 +939,5 @@ describe('view centre on load', () => {
 	test('without a Hoppi, on the default centre', () => {
 		const store = createEditorStore({ initialLevel: { name: 'None', timings: [0, 0], entities: [block()] } });
 		expect(store.getState().editor.position).toEqual({ x: 400, y: 600 });
-	});
-
-	test('a level from the host is centred on its first Hoppi', () => {
-		const store = createEditorStore();
-		store.dispatch(loadLevelAndCenter({
-			name: 'Host',
-			timings: [0, 0],
-			entities: [serializeEntity(hoppiAt(-300, 9_000))],
-		}));
-		expect(store.getState().editor.position).toEqual({ x: -300, y: 9_000 });
-		store.dispatch(loadLevelAndCenter({ name: 'Empty', timings: [0, 0], entities: [] }));
-		expect(store.getState().editor.position).toEqual({ x: 400, y: 600 });
-	});
-});
-
-describe('a saved level that can’t be read (#45)', () => {
-	test('is replaced by the default level in storage, so the next start doesn’t ask again', () => {
-		const confirm = vi.fn(() => false);
-		vi.stubGlobal('window', { confirm });
-		vi.spyOn(console, 'warn').mockImplementation(() => {});
-		try {
-			setStorage(levelStorageKey, { entities: 'not a list' });
-			loadInitialLevelFromStorage();
-			expect(confirm).toHaveBeenCalledTimes(1);
-			expect(getStorage(levelStorageKey)).toEqual(sampleLevel);
-			loadInitialLevelFromStorage();
-			expect(confirm).toHaveBeenCalledTimes(1);
-		} finally {
-			vi.unstubAllGlobals();
-			vi.restoreAllMocks();
-		}
 	});
 });

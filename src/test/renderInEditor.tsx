@@ -5,6 +5,9 @@ import { I18nextProvider } from 'react-i18next';
 import { Provider } from 'react-redux';
 import { render } from '@testing-library/react';
 
+import { createDraftLibrary, type DraftLibrary } from '../drafts/library';
+import { createLocalDraftStorage } from '../drafts/storage';
+import { DraftLibraryContext } from '../hooks/useDrafts';
 import { EditorReduxContext } from '../hooks/useEditorStore';
 import { EditorHostContext, type EditorHostCallbacks } from '../hooks/useHost';
 import { LayoutContext, type LayoutKind } from '../hooks/useLayout';
@@ -15,11 +18,12 @@ import { initLevelWasmSync } from '../utils/level';
 
 let wasmReady = false;
 
-/** Renders `ui` inside the editor's providers (English, a fresh non-persisting store with the sample level) */
+/** Renders `ui` inside the editor's providers (English, a fresh store with the sample level) */
 export function renderInEditor(
 	ui: ReactElement,
 	store: EditorStore = createTestStore(),
-	{ layout = 'desktop', host = {} }: { layout?: LayoutKind; host?: EditorHostCallbacks } = {},
+	{ layout = 'desktop', host = {}, library = createDraftLibrary(createLocalDraftStorage(), store) }:
+	{ layout?: LayoutKind; host?: EditorHostCallbacks; library?: DraftLibrary } = {},
 ) {
 	// as a wrapper, so that rerender keeps the providers
 	const wrapper = ({ children }: { children: ReactNode }) => (
@@ -27,13 +31,13 @@ export function renderInEditor(
 			<Provider context={EditorReduxContext} store={store}>
 				<EditorHostContext.Provider value={host}>
 					<LayoutContext.Provider value={{ layout, touch: layout !== 'desktop' }}>
-						{children}
+						<DraftLibraryContext.Provider value={library}>{children}</DraftLibraryContext.Provider>
 					</LayoutContext.Provider>
 				</EditorHostContext.Provider>
 			</Provider>
 		</I18nextProvider>
 	);
-	return { ...render(ui, { wrapper }), store };
+	return { ...render(ui, { wrapper }), store, library };
 }
 
 export function createTestStore(entities?: EditorEntity[]): EditorStore {
@@ -42,5 +46,5 @@ export function createTestStore(entities?: EditorEntity[]): EditorStore {
 		wasmReady = true;
 	}
 	void editorI18n.changeLanguage('en');
-	return createEditorStore({ persist: false, initialLevel: entities && { name: 'test', timings: [0, 0], entities } });
+	return createEditorStore({ initialLevel: entities && { name: 'test', timings: [0, 0], entities } });
 }

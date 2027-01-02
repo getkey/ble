@@ -10,10 +10,11 @@ import '../global.css';
 import { useEditorInteractions } from '../hooks/useEditorInteractions';
 import { EditorReduxContext, useEditorDispatch } from '../hooks/useEditorStore';
 import { EditorHostContext, type EditorHostCallbacks } from '../hooks/useHost';
+import { useInitialLevel } from '../hooks/useInitialLevel';
 import { LayoutContext, useMeasuredLayout } from '../hooks/useLayout';
 import { editorI18n, isRtlLanguage, resolveLanguage } from '../i18n';
 import { setFontLoaded, setPosition, setScale, startScale } from '../store/editorSlice';
-import { getEditorStore, loadLevelAndCenter, type EditorStore } from '../store/index';
+import { getEditorStore, type EditorStore } from '../store/index';
 import { loadEditorFont } from '../utils/font';
 import { skipRenderWhileLost } from '../utils/graphicsLoss';
 import { initLevelWasm } from '../utils/level';
@@ -29,6 +30,11 @@ export type EditorProps = EditorHostCallbacks & {
 	initialLevel?: Record<string, unknown>;
 	/** Stable key for `initialLevel` (e.g. levelId) so returning from Play doesn't overwrite edits or re-prompt. */
 	initialLevelKey?: string;
+	/**
+	 * Called once the user has answered whether `initialLevel` may replace what's in the editor, with its key:
+	 * `opened` is false if they kept what was there.
+	 */
+	onInitialLevel?: (key: string, opened: boolean) => void;
 	/** Optional BCP 47 language code from a host app (falls back to ?lng= and navigator.languages). */
 	language?: string;
 	/**
@@ -39,17 +45,16 @@ export type EditorProps = EditorHostCallbacks & {
 	viewCenter?: { x: number; y: number };
 };
 
-let lastLoadedInitialKey: string | undefined;
-
 type InnerProps = {
 	store: EditorStore;
 	initialLevel?: Record<string, unknown>;
 	initialLevelKey?: string;
+	onInitialLevel?: EditorProps['onInitialLevel'];
 	viewCenter?: { x: number; y: number };
 	host: EditorHostCallbacks;
 };
 
-const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initialLevelKey, viewCenter, host }) => {
+const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initialLevelKey, onInitialLevel, viewCenter, host }) => {
 	const { t, i18n } = useTranslation();
 	const dispatch = useEditorDispatch();
 	const rootRef = useRef<HTMLDivElement | null>(null);
@@ -78,14 +83,7 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 		};
 	}, [dispatch]);
 
-	useEffect(() => {
-		if (!initialLevel || !initialLevelKey) return;
-		if (initialLevelKey === lastLoadedInitialKey) return;
-		lastLoadedInitialKey = initialLevelKey;
-		if (window.confirm(t('confirm_overwrite_level'))) {
-			dispatch(loadLevelAndCenter(initialLevel));
-		}
-	}, [dispatch, initialLevel, initialLevelKey, t]);
+	useInitialLevel(initialLevel, initialLevelKey, onInitialLevel);
 
 	useEffect(() => {
 		if (!viewCenter) return;
@@ -141,6 +139,7 @@ const EditorInner: FunctionComponent<InnerProps> = ({ store, initialLevel, initi
 export const Editor: FunctionComponent<EditorProps> = ({
 	initialLevel,
 	initialLevelKey,
+	onInitialLevel,
 	language,
 	viewCenter,
 	onHome,
@@ -198,6 +197,7 @@ export const Editor: FunctionComponent<EditorProps> = ({
 					store={store}
 					initialLevel={initialLevel}
 					initialLevelKey={initialLevelKey}
+					onInitialLevel={onInitialLevel}
 					viewCenter={viewCenter}
 					host={host}
 				/>
